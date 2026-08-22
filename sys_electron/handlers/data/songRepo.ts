@@ -245,15 +245,49 @@ async function addSongs(
 }
 
 /**
- * 清空指定音乐库的所有歌曲记录
+ * 按歌曲 id 批量删除记录并联动清理歌单引用（事务内执行）
  */
-async function clearSongsByLibrary(libraryId: string): Promise<void> {
-	if (!libraryId) {
-		console.warn("尝试清空歌曲但未提供 libraryId")
-		return
+function deleteSongRowsByIds(ids: string[]): void {
+	if (ids.length === 0) return
+	const affectedPlaylists = stmt("SELECT DISTINCT playlistId FROM playlist_songs WHERE songId = ?")
+	const deleteRefs = stmt("DELETE FROM playlist_songs WHERE songId = ?")
+	const touchPlaylist = stmt("UPDATE playlists SET updateTime = ? WHERE id = ?")
+	const deleteStmt = stmt("DELETE FROM songs WHERE id = ?")
+	const run = getDb().transaction(() => {
+		const now = Date.now()
+		for (const id of ids) {
+			const playlists = affectedPlaylists.all(id) as Array<{ playlistId: string }>
+			deleteRefs.run(id)
+			for (const playlist of playlists) {
+				touchPlaylist.run(now, playlist.playlistId)
+			}
+			deleteStmt.run(id)
+		}
+	})
+	run()
+}
+
+/**
+ * 按 filePath 批量移除指定音乐库下已从磁盘消失的歌曲记录，
+ * 联动清理歌单引用，返回实际移除的记录数（扫描成功后的差量清理入口）
+ */
+async function removeSongsByPaths(libraryId: string, filePaths: string[]): Promise<number> {
+	if (!libraryId || filePaths.length === 0) return 0
+
+	const selectIdByPath = stmt("SELECT id FROM songs WHERE libraryId = ? AND filePath = ?")
+	const idsToDelete: string[] = []
+	for (const filePath of filePaths) {
+		const row = selectIdByPath.get(libraryId, filePath) as { id: string } | undefined
+		if (row) {
+			idsToDelete.push(row.id)
+		}
 	}
-	stmt("DELETE FROM songs WHERE libraryId = ?").run(libraryId)
-	console.log(`从音乐库 ${libraryId} 中清除了歌曲。`)
+
+	deleteSongRowsByIds(idsToDelete)
+	if (idsToDelete.length > 0) {
+		console.log(`已按路径移除失效歌曲记录 ${idsToDelete.length} 条 (libraryId=${libraryId})`)
+	}
+	return idsToDelete.length
 }
 
 /**
@@ -270,49 +304,80 @@ interface ValidateResult {
 }
 
 /**
- * 验证所有歌曲文件是否存在（后台任务）
+ * 启动文件校验（后台任务）：
+ * - 文件仍在但 mtime 变化 → 重新解析，保留 playCount/addedAt 等既有字段
+ * - 文件仍在但解析失败 → 保留记录并标记 fileExists=0，不删除
+ * - 文件不可访问 → 先标记 fileExists=0，连续两轮校验仍缺失才删除
+ *   （防止外接盘/网络盘在应用启动时尚未挂载导致误删整库）
+ * - 任何删除路径均同步清理 playlist_songs 引用
  */
 async function validateSongFiles(): Promise<ValidateResult> {
 	const rows = stmt("SELECT * FROM songs").all() as SongRow[]
 	let missingCount = 0
 	let updatedCount = 0
-	const toDeleteIds: string[] = []
 	const toUpdate: Song[] = []
+	const toMarkMissingIds: string[] = []
+	const toMarkExistsIds: string[] = []
+	const toDeleteIds: string[] = []
 
 	for (const row of rows) {
 		try {
 			const stats = await fs.stat(row.filePath)
+
+			// 上轮标记缺失、本轮恢复访问：恢复标记
+			if (row.fileExists === 0) {
+				toMarkExistsIds.push(row.id)
+			}
+
 			if (stats.mtime.getTime() !== row.modifiedAt) {
 				console.log(`文件已修改，重新解析: ${row.filePath}`)
 				const updatedSong = await parseSongFromFile(row.filePath, row.id, row.libraryId)
 				if (updatedSong) {
-					toUpdate.push(updatedSong)
+					// 重解析只更新元数据字段，保留播放计数与入库时间
+					toUpdate.push({
+						...updatedSong,
+						playCount: row.playCount,
+						addedAt: row.addedAt ?? undefined,
+						fileExists: true,
+					})
 					updatedCount++
 				} else {
-					toDeleteIds.push(row.id)
+					// parseSongFromFile 对存在的文件解析失败时返回 null
+					toMarkMissingIds.push(row.id)
 					missingCount++
 				}
 			}
 		} catch {
-			toDeleteIds.push(row.id)
+			// stat 失败视为文件不可访问；连续两轮校验都缺失才真正删除
+			if (row.fileExists === 0) {
+				toDeleteIds.push(row.id)
+				console.log(`连续两轮缺失，移除记录: ${row.filePath}`)
+			} else {
+				console.log(`文件不可访问，先标记缺失: ${row.filePath}`)
+				toMarkMissingIds.push(row.id)
+			}
 			missingCount++
-			console.log(`文件不存在，标记为待移除: ${row.filePath}`)
 		}
 	}
 
-	if (toDeleteIds.length > 0 || toUpdate.length > 0) {
-		const deleteStmt = stmt("DELETE FROM songs WHERE id = ?")
-		const updateStmt = stmt(UPDATE_SONG_SQL)
-		const applyChanges = getDb().transaction(() => {
-			for (const id of toDeleteIds) {
-				deleteStmt.run(id)
-			}
-			for (const song of toUpdate) {
-				updateStmt.run(songToParams(song))
-			}
-		})
-		applyChanges()
-	}
+	// 删除走独立事务（内部再嵌套清理歌单引用的事务，better-sqlite3 以 savepoint 处理）
+	deleteSongRowsByIds(toDeleteIds)
+
+	const markMissing = stmt("UPDATE songs SET fileExists = 0 WHERE id = ?")
+	const markExists = stmt("UPDATE songs SET fileExists = 1 WHERE id = ?")
+	const updateStmt = stmt(UPDATE_SONG_SQL)
+	const applyChanges = getDb().transaction(() => {
+		for (const id of toMarkMissingIds) {
+			markMissing.run(id)
+		}
+		for (const id of toMarkExistsIds) {
+			markExists.run(id)
+		}
+		for (const song of toUpdate) {
+			updateStmt.run(songToParams(song))
+		}
+	})
+	applyChanges()
 
 	return {
 		total: rows.length,
@@ -418,7 +483,7 @@ export {
 	getSongById,
 	getSongsByLibrary,
 	addSongs,
-	clearSongsByLibrary,
+	removeSongsByPaths,
 	_clearAllSongs_DANGEROUS,
 	validateSongFiles,
 	incrementPlayCount,

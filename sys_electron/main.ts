@@ -11,6 +11,7 @@ import {
 	protocol,
 	session,
 	shell,
+	dialog,
 } from "electron"
 import path from "path"
 import fs from "fs"
@@ -461,31 +462,47 @@ function cleanup(): void {
 }
 
 /**
- * 初始化应用
+ * 后台启动后端子进程并等待就绪（不阻塞主窗口创建）。
+ * 失败仅记录日志与状态：在线功能按需调用时会自然失败并走统一错误提示。
+ */
+async function startBackendInBackground(): Promise<void> {
+	spawnBackend()
+	const backendReady = await waitForBackendReady(backendState.baseUrl)
+	if (!backendReady) {
+		console.error("后端启动失败，在线功能暂不可用；本地功能不受影响。")
+	}
+}
+
+/**
+ * 初始化应用：
+ * 1) 数据库初始化为硬前置，失败时向用户弹窗说明并退出，避免无窗口的僵尸进程；
+ * 2) 主窗口立即创建，不再等待后端健康检查；
+ * 3) 后端子进程在窗口创建后于后台拉起。
  */
 async function initializeApp(): Promise<void> {
 	try {
 		configureAppDataPath()
+	} catch (error) {
+		console.error("应用初始化失败:", error)
+		return
+	}
 
-		if (process.env.LLMUSIC_BACKEND_MANAGED) {
-			console.log("[Backend] 由 dev-runner 管理，跳过自动启动。")
-		} else {
-			spawnBackend()
-			const backendReady = await waitForBackendReady(backendState.baseUrl)
-			if (!backendReady) {
-				console.error("后端启动失败，应用可能无法正常使用在线功能。")
-			}
-		}
-
+	// 数据库是全部本地功能的硬依赖：失败必须可见并退出
+	try {
 		await initDb()
 		console.log("数据库已成功初始化。")
-
 		registerAudioProtocol()
+	} catch (error) {
+		console.error("数据库初始化失败:", error)
+		dialog.showErrorBox(
+			"LLMusic 启动失败",
+			`本地数据库初始化失败，应用即将退出。\n\n${error instanceof Error ? error.message : String(error)}`
+		)
+		app.quit()
+		return
+	}
 
-		validateSongFiles().catch((err: Error) => {
-			console.error("文件验证失败:", err)
-		})
-
+	try {
 		appState.tray = createTray()
 
 		appState.mainWindow = createWindow()
@@ -497,6 +514,16 @@ async function initializeApp(): Promise<void> {
 
 		initializeAppUpdater(appState.mainWindow)
 		void initDesktopLyricWindow()
+
+		if (process.env.LLMUSIC_BACKEND_MANAGED) {
+			console.log("[Backend] 由 dev-runner 管理，跳过自动启动。")
+		} else {
+			void startBackendInBackground()
+		}
+
+		validateSongFiles().catch((err: Error) => {
+			console.error("文件验证失败:", err)
+		})
 
 		if (appState.pendingFileToOpen) {
 			appState.mainWindow.webContents.once("did-finish-load", () => {

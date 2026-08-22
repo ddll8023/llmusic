@@ -99,11 +99,17 @@ async function scanDirectory(dirPath: string, libraryId: string): Promise<void> 
 	try {
 		const allFiles = await findAllAudioFiles(dirPath)
 
+		// 库中已有、本轮未在磁盘找到的文件（扫描成功后由主线程差量清理）
+		const foundSet = new Set(allFiles)
+		const missingPaths = existingFiles
+			? Object.keys(existingFiles).filter((p) => !foundSet.has(p))
+			: []
+
 		if (allFiles.length === 0) {
 			if (parentPort) {
 				parentPort.postMessage({
 					type: "complete",
-					data: { songs: [], failedFiles: scanState.failedFiles, skippedCount: 0 },
+					data: { songs: [], failedFiles: scanState.failedFiles, skippedCount: 0, missingPaths },
 				})
 			}
 			return
@@ -122,6 +128,7 @@ async function scanDirectory(dirPath: string, libraryId: string): Promise<void> 
 					songs,
 					failedFiles: scanState.failedFiles,
 					skippedCount: scanState.skippedCount,
+					missingPaths,
 				},
 			})
 		}

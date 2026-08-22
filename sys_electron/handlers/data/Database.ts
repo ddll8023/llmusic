@@ -5,7 +5,7 @@ export {
 	getSongById,
 	getSongsByLibrary,
 	addSongs,
-	clearSongsByLibrary,
+	removeSongsByPaths,
 	_clearAllSongs_DANGEROUS,
 	validateSongFiles,
 	incrementPlayCount,

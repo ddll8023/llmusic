@@ -4,7 +4,7 @@
 import fssync from "fs"
 import path from "path"
 import { Worker } from "worker_threads"
-import { addSongs, clearSongsByLibrary, getLibraryById, getSongsByLibrary } from "../data/Database"
+import { addSongs, getLibraryById, getSongsByLibrary, removeSongsByPaths } from "../data/Database"
 import type { ProgressCallback, ScanProgress } from "../../types"
 
 /** 扫描失败文件记录（由 worker 收集并透传） */
@@ -104,29 +104,28 @@ async function scanMusic(
 				reject(new Error("扫描操作超时"))
 			})
 
-			// 增量扫描：非全量重扫时，将库中已有 {filePath → {id, modifiedAt}} 映射传给 worker，
-			// worker 对 mtime 未变化的文件跳过解析
-			let existingFiles: Record<string, { id: string; modifiedAt: number | null }> | undefined
-			if (clearExisting) {
-				await clearSongsByLibrary(libraryId)
-				progressCallback({
-					phase: "prepare",
-					message: "已清除现有歌曲数据，准备开始扫描...",
-					processed: 0,
-					total: 0,
-				})
-			} else {
-				const existingSongs = await getSongsByLibrary(libraryId)
-				existingFiles = {}
-				for (const song of existingSongs) {
-					if (song.filePath) {
-						existingFiles[song.filePath] = {
-							id: song.id,
-							modifiedAt: song.modifiedAt ?? null,
-						}
+			// 统一增量 upsert：始终把库中已有 {filePath → {id, modifiedAt}} 传给 worker，
+			// mtime 未变化的文件跳过解析；不预先清空任何记录，
+			// 扫描失败/取消时现有数据保持完整。磁盘上已消失的文件
+			// 由 worker 上报 missingPaths，扫描成功入库后差量清理。
+			// clearExisting 参数仅为兼容 IPC 契约保留，不再触发破坏性清空。
+			const existingSongs = await getSongsByLibrary(libraryId)
+			const existingFiles: Record<string, { id: string; modifiedAt: number | null }> = {}
+			for (const song of existingSongs) {
+				if (song.filePath) {
+					existingFiles[song.filePath] = {
+						id: song.id,
+						modifiedAt: song.modifiedAt ?? null,
 					}
 				}
 			}
+
+			progressCallback({
+				phase: "prepare",
+				message: "正在准备开始扫描...",
+				processed: 0,
+				total: 0,
+			})
 
 			scanState.currentWorker = new Worker(path.join(__dirname, "ScannerWorker.js"), {
 				workerData: existingFiles ? { existingFiles } : {},
@@ -134,7 +133,7 @@ async function scanMusic(
 
 			const worker = scanState.currentWorker
 
-			worker.on("message", handleWorkerMessage(generation, progressCallback, resolve, reject))
+			worker.on("message", handleWorkerMessage(libraryId, generation, progressCallback, resolve, reject))
 
 			worker.on("error", (error: Error) => {
 				if (scanState.generation !== generation) return
@@ -189,6 +188,7 @@ async function scanMusic(
 }
 
 function handleWorkerMessage(
+	libraryId: string,
 	generation: number,
 	progressCallback: ProgressCallback,
 	resolve: (value: { success: boolean; canceled?: boolean; count?: number; failedCount?: number }) => void,
@@ -218,7 +218,8 @@ function handleWorkerMessage(
 
 			case "complete":
 				await handleScanComplete(
-					message.data as { songs?: unknown[]; failedFiles?: FailedFile[]; skippedCount?: number },
+					libraryId,
+					message.data as { songs?: unknown[]; failedFiles?: FailedFile[]; skippedCount?: number; missingPaths?: string[] },
 					progressCallback,
 					resolve,
 					reject
@@ -245,7 +246,8 @@ function handleWorkerMessage(
 }
 
 async function handleScanComplete(
-	data: { songs?: unknown[]; failedFiles?: FailedFile[]; skippedCount?: number },
+	libraryId: string,
+	data: { songs?: unknown[]; failedFiles?: FailedFile[]; skippedCount?: number; missingPaths?: string[] },
 	progressCallback: ProgressCallback,
 	resolve: (value: { success: boolean; count?: number; failedCount?: number }) => void,
 	reject: (reason: Error) => void
@@ -253,6 +255,9 @@ async function handleScanComplete(
 	const songs = data?.songs
 	const failedFiles = Array.isArray(data?.failedFiles) ? data.failedFiles : []
 	const skippedCount = data?.skippedCount ?? 0
+	const missingPaths = Array.isArray(data?.missingPaths)
+		? (data!.missingPaths as string[]).filter((p): p is string => typeof p === "string")
+		: []
 
 	if (!Array.isArray(songs)) {
 		const errorMessage = "扫描结果无效: 未返回歌曲数组"
@@ -281,17 +286,29 @@ async function handleScanComplete(
 			})
 		})
 
+		// 入库成功后差量清理：仅移除本轮扫描确认已从磁盘消失的记录（联动清理歌单引用）
+		let removedCount = 0
+		if (missingPaths.length > 0) {
+			try {
+				removedCount = await removeSongsByPaths(libraryId, missingPaths)
+			} catch (cleanupError) {
+				console.error("清理消失文件记录失败（不影响本次扫描结果）:", cleanupError)
+			}
+		}
+
 		progressCallback({
 			phase: "complete",
 			message:
 				`扫描完成，新增/更新 ${songs.length} 首歌曲` +
 				(skippedCount > 0 ? `，跳过 ${skippedCount} 个未变更文件` : "") +
-				(failedFiles.length > 0 ? `，${failedFiles.length} 个文件失败` : ""),
+				(failedFiles.length > 0 ? `，${failedFiles.length} 个文件失败` : "") +
+				(removedCount > 0 ? `，移除 ${removedCount} 条失效记录` : ""),
 			processed: songs.length,
 			total: songs.length,
 			skippedCount,
 			failedCount: failedFiles.length,
 			failedFiles,
+			removedCount,
 		})
 
 		scanState.clearTimeoutTimer()
