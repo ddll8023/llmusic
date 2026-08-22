@@ -307,9 +307,9 @@ interface ValidateResult {
  * 启动文件校验（后台任务）：
  * - 文件仍在但 mtime 变化 → 重新解析，保留 playCount/addedAt 等既有字段
  * - 文件仍在但解析失败 → 保留记录并标记 fileExists=0，不删除
- * - 文件不可访问 → 先标记 fileExists=0，连续两轮校验仍缺失才删除
- *   （防止外接盘/网络盘在应用启动时尚未挂载导致误删整库）
- * - 任何删除路径均同步清理 playlist_songs 引用
+ * - 文件不可访问 → 只标记 fileExists=0，保留记录等待完整扫描或用户主动清理
+ *   （避免外接盘/网络盘在应用启动时尚未挂载导致误删整库）
+ * - 自动校验不执行删除；删除统一走完整扫描差量清理或用户主动删除
  */
 async function validateSongFiles(): Promise<ValidateResult> {
 	const rows = stmt("SELECT * FROM songs").all() as SongRow[]
@@ -318,16 +318,10 @@ async function validateSongFiles(): Promise<ValidateResult> {
 	const toUpdate: Song[] = []
 	const toMarkMissingIds: string[] = []
 	const toMarkExistsIds: string[] = []
-	const toDeleteIds: string[] = []
 
 	for (const row of rows) {
 		try {
 			const stats = await fs.stat(row.filePath)
-
-			// 上轮标记缺失、本轮恢复访问：恢复标记
-			if (row.fileExists === 0) {
-				toMarkExistsIds.push(row.id)
-			}
 
 			if (stats.mtime.getTime() !== row.modifiedAt) {
 				console.log(`文件已修改，重新解析: ${row.filePath}`)
@@ -342,26 +336,21 @@ async function validateSongFiles(): Promise<ValidateResult> {
 					})
 					updatedCount++
 				} else {
-					// parseSongFromFile 对存在的文件解析失败时返回 null
+					// 文件存在但解析失败：保留记录并标记缺失
 					toMarkMissingIds.push(row.id)
 					missingCount++
 				}
+			} else if (row.fileExists === 0) {
+				// 上轮标记缺失、本轮恢复访问：恢复标记
+				toMarkExistsIds.push(row.id)
 			}
 		} catch {
-			// stat 失败视为文件不可访问；连续两轮校验都缺失才真正删除
-			if (row.fileExists === 0) {
-				toDeleteIds.push(row.id)
-				console.log(`连续两轮缺失，移除记录: ${row.filePath}`)
-			} else {
-				console.log(`文件不可访问，先标记缺失: ${row.filePath}`)
-				toMarkMissingIds.push(row.id)
-			}
+			// 文件不可访问只标记，不在启动校验阶段自动删除
+			toMarkMissingIds.push(row.id)
 			missingCount++
+			console.log(`文件不可访问，保留记录并标记缺失: ${row.filePath}`)
 		}
 	}
-
-	// 删除走独立事务（内部再嵌套清理歌单引用的事务，better-sqlite3 以 savepoint 处理）
-	deleteSongRowsByIds(toDeleteIds)
 
 	const markMissing = stmt("UPDATE songs SET fileExists = 0 WHERE id = ?")
 	const markExists = stmt("UPDATE songs SET fileExists = 1 WHERE id = ?")
@@ -383,6 +372,27 @@ async function validateSongFiles(): Promise<ValidateResult> {
 		total: rows.length,
 		missing: missingCount,
 		updated: updatedCount,
+	}
+}
+
+let startupValidationPromise: Promise<ValidateResult> | null = null
+
+/**
+ * 启动一次文件校验并复用同一个 Promise，避免重复扫描数据库。
+ */
+function beginStartupSongValidation(): Promise<ValidateResult> {
+	if (!startupValidationPromise) {
+		startupValidationPromise = validateSongFiles()
+	}
+	return startupValidationPromise
+}
+
+/**
+ * 等待启动文件校验完成。扫描入口必须等待，避免两个任务交叉覆盖数据库。
+ */
+async function waitForStartupSongValidation(): Promise<void> {
+	if (startupValidationPromise) {
+		await startupValidationPromise
 	}
 }
 
@@ -486,6 +496,8 @@ export {
 	removeSongsByPaths,
 	_clearAllSongs_DANGEROUS,
 	validateSongFiles,
+	beginStartupSongValidation,
+	waitForStartupSongValidation,
 	incrementPlayCount,
 	updateSong,
 	deleteSong,

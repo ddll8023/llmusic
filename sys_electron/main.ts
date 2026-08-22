@@ -17,7 +17,7 @@ import path from "path"
 import fs from "fs"
 import http from "http"
 import { spawn, type ChildProcess } from "child_process"
-import { initDb, validateSongFiles } from "./handlers/data/Database"
+import { beginStartupSongValidation, initDb } from "./handlers/data/Database"
 import { closeDb } from "./handlers/data/db"
 import { setupIpcHandlers } from "./handlers"
 import { terminateScan } from "./handlers/scan/MusicScanner"
@@ -483,7 +483,12 @@ async function initializeApp(): Promise<void> {
 	try {
 		configureAppDataPath()
 	} catch (error) {
-		console.error("应用初始化失败:", error)
+		console.error("用户数据目录初始化失败:", error)
+		dialog.showErrorBox(
+			"LLMusic 启动失败",
+			`用户数据目录初始化失败，应用即将退出。\n\n${error instanceof Error ? error.message : String(error)}`
+		)
+		app.quit()
 		return
 	}
 
@@ -492,6 +497,12 @@ async function initializeApp(): Promise<void> {
 		await initDb()
 		console.log("数据库已成功初始化。")
 		registerAudioProtocol()
+
+		// 在窗口创建前启动校验并保存 Promise；扫描入口会等待它完成。
+		const startupValidation = beginStartupSongValidation()
+		void startupValidation.catch((error: Error) => {
+			console.error("文件验证失败:", error)
+		})
 	} catch (error) {
 		console.error("数据库初始化失败:", error)
 		dialog.showErrorBox(
@@ -518,12 +529,13 @@ async function initializeApp(): Promise<void> {
 		if (process.env.LLMUSIC_BACKEND_MANAGED) {
 			console.log("[Backend] 由 dev-runner 管理，跳过自动启动。")
 		} else {
-			void startBackendInBackground()
+			void startBackendInBackground().catch((error: Error) => {
+				backendState.status = "error"
+				backendState.running = false
+				backendState.error = error.message
+				console.error("后端后台启动失败:", error)
+			})
 		}
-
-		validateSongFiles().catch((err: Error) => {
-			console.error("文件验证失败:", err)
-		})
 
 		if (appState.pendingFileToOpen) {
 			appState.mainWindow.webContents.once("did-finish-load", () => {
@@ -538,6 +550,11 @@ async function initializeApp(): Promise<void> {
 		}
 	} catch (error) {
 		console.error("应用初始化失败:", error)
+		dialog.showErrorBox(
+			"LLMusic 启动失败",
+			`应用初始化失败，应用即将退出。\n\n${error instanceof Error ? error.message : String(error)}`
+		)
+		app.quit()
 	}
 }
 

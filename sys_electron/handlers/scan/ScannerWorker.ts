@@ -33,6 +33,7 @@ const scanState = {
 	},
 	failedFiles: [] as FailedFile[],
 	skippedCount: 0,
+	hasDirectoryReadFailure: false,
 }
 
 /**
@@ -93,6 +94,7 @@ async function scanDirectory(dirPath: string, libraryId: string): Promise<void> 
 	scanState.isCanceled = false
 	scanState.failedFiles = []
 	scanState.skippedCount = 0
+	scanState.hasDirectoryReadFailure = false
 
 	reportProgress("starting", `开始扫描目录: ${dirPath}`)
 
@@ -109,7 +111,13 @@ async function scanDirectory(dirPath: string, libraryId: string): Promise<void> 
 			if (parentPort) {
 				parentPort.postMessage({
 					type: "complete",
-					data: { songs: [], failedFiles: scanState.failedFiles, skippedCount: 0, missingPaths },
+					data: {
+						songs: [],
+						failedFiles: scanState.failedFiles,
+						skippedCount: 0,
+						missingPaths,
+						scanIncomplete: scanState.hasDirectoryReadFailure,
+					},
 				})
 			}
 			return
@@ -129,6 +137,7 @@ async function scanDirectory(dirPath: string, libraryId: string): Promise<void> 
 					failedFiles: scanState.failedFiles,
 					skippedCount: scanState.skippedCount,
 					missingPaths,
+					scanIncomplete: scanState.hasDirectoryReadFailure,
 				},
 			})
 		}
@@ -181,7 +190,8 @@ async function findAllAudioFiles(dirPath: string): Promise<string[]> {
 				}
 			}
 		} catch (error) {
-			// 目录读取失败：记录后继续处理其他目录
+			// 目录读取失败意味着扫描覆盖范围不完整，后续不得据此删除 missingPaths
+			scanState.hasDirectoryReadFailure = true
 			scanState.failedFiles.push({
 				path: currentPath,
 				reason: `目录读取失败: ${(error as Error).message}`,

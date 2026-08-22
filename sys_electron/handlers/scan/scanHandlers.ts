@@ -1,5 +1,6 @@
 import { scanMusic, cancelScan, terminateScan } from "./MusicScanner"
 import { CHANNELS } from "../../constants/ipcChannels"
+import { waitForStartupSongValidation } from "../data/Database"
 import type { IpcHandlerModule } from "../../types"
 
 import { throttle } from "../../utils/ipc/ipcWrapper"
@@ -33,6 +34,14 @@ function createScanHandlers(mainWindow: Electron.BrowserWindow): IpcHandlerModul
 				if (!libraryId) {
 					return { success: false, error: "未提供有效的 libraryId" }
 				}
+
+				try {
+					await waitForStartupSongValidation()
+				} catch (err) {
+					const error = err as Error
+					return { success: false, error: `启动文件校验失败：${error.message || "未知错误"}` }
+				}
+
 				_isScanActive = true
 				try {
 					const result = await scanMusic(libraryId, clearExisting, (progress) => {

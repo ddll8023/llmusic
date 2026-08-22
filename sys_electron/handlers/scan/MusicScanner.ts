@@ -4,7 +4,13 @@
 import fssync from "fs"
 import path from "path"
 import { Worker } from "worker_threads"
-import { addSongs, getLibraryById, getSongsByLibrary, removeSongsByPaths } from "../data/Database"
+import {
+	addSongs,
+	getLibraryById,
+	getSongsByLibrary,
+	removeSongsByPaths,
+	waitForStartupSongValidation,
+} from "../data/Database"
 import type { ProgressCallback, ScanProgress } from "../../types"
 
 /** 扫描失败文件记录（由 worker 收集并透传） */
@@ -92,6 +98,9 @@ async function scanMusic(
 			if (!dirPath || !fssync.existsSync(dirPath)) {
 				return reject(new Error(`音乐库路径 "${dirPath}" 不存在或无法访问`))
 			}
+
+			// 启动文件校验完成前不允许开始扫描，避免校验快照覆盖扫描结果。
+			await waitForStartupSongValidation()
 
 			await cancelCurrentScan()
 
@@ -219,7 +228,13 @@ function handleWorkerMessage(
 			case "complete":
 				await handleScanComplete(
 					libraryId,
-					message.data as { songs?: unknown[]; failedFiles?: FailedFile[]; skippedCount?: number; missingPaths?: string[] },
+					message.data as {
+						songs?: unknown[]
+						failedFiles?: FailedFile[]
+						skippedCount?: number
+						missingPaths?: string[]
+						scanIncomplete?: boolean
+					},
 					progressCallback,
 					resolve,
 					reject
@@ -247,7 +262,13 @@ function handleWorkerMessage(
 
 async function handleScanComplete(
 	libraryId: string,
-	data: { songs?: unknown[]; failedFiles?: FailedFile[]; skippedCount?: number; missingPaths?: string[] },
+	data: {
+		songs?: unknown[]
+		failedFiles?: FailedFile[]
+		skippedCount?: number
+		missingPaths?: string[]
+		scanIncomplete?: boolean
+	},
 	progressCallback: ProgressCallback,
 	resolve: (value: { success: boolean; count?: number; failedCount?: number }) => void,
 	reject: (reason: Error) => void
@@ -258,6 +279,7 @@ async function handleScanComplete(
 	const missingPaths = Array.isArray(data?.missingPaths)
 		? (data!.missingPaths as string[]).filter((p): p is string => typeof p === "string")
 		: []
+	const scanIncomplete = data?.scanIncomplete === true
 
 	if (!Array.isArray(songs)) {
 		const errorMessage = "扫描结果无效: 未返回歌曲数组"
@@ -286,9 +308,10 @@ async function handleScanComplete(
 			})
 		})
 
-		// 入库成功后差量清理：仅移除本轮扫描确认已从磁盘消失的记录（联动清理歌单引用）
+		// 只有完整遍历目录后，missingPaths 才能作为删除依据。
+		// 任一子目录读取失败都跳过清理，避免把不可访问文件误判为已删除。
 		let removedCount = 0
-		if (missingPaths.length > 0) {
+		if (!scanIncomplete && missingPaths.length > 0) {
 			try {
 				removedCount = await removeSongsByPaths(libraryId, missingPaths)
 			} catch (cleanupError) {
@@ -302,7 +325,8 @@ async function handleScanComplete(
 				`扫描完成，新增/更新 ${songs.length} 首歌曲` +
 				(skippedCount > 0 ? `，跳过 ${skippedCount} 个未变更文件` : "") +
 				(failedFiles.length > 0 ? `，${failedFiles.length} 个文件失败` : "") +
-				(removedCount > 0 ? `，移除 ${removedCount} 条失效记录` : ""),
+				(removedCount > 0 ? `，移除 ${removedCount} 条失效记录` : "") +
+				(scanIncomplete ? "，部分目录无法读取，未清理失效记录" : ""),
 			processed: songs.length,
 			total: songs.length,
 			skippedCount,

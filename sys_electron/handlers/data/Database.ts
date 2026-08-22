@@ -8,6 +8,8 @@ export {
 	removeSongsByPaths,
 	_clearAllSongs_DANGEROUS,
 	validateSongFiles,
+	beginStartupSongValidation,
+	waitForStartupSongValidation,
 	incrementPlayCount,
 	updateSong,
 	deleteSong,
