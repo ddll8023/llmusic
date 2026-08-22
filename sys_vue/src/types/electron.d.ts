@@ -175,7 +175,7 @@ declare global {
 		showOpenDialog: (options?: Record<string, unknown>) => Promise<IpcResult<{ filePaths?: string[] }>>
 
 		// ── 扫描 ──
-		scanMusic: (params: { libraryId: string; clearExisting: boolean }) => Promise<IpcResult<{ canceled?: boolean; count?: number; failedCount?: number; removedCount?: number }>>
+		scanMusic: (params: { libraryId: string; forceReparse: boolean }) => Promise<IpcResult<{ canceled?: boolean; count?: number; failedCount?: number; removedCount?: number }>>
 		cancelScan: () => Promise<IpcResult>
 		onScanProgress: (callback: (progress: import('./api').ScanProgress) => void) => () => void
 

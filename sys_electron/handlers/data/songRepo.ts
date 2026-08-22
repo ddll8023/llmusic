@@ -152,6 +152,8 @@ async function parseSongFromFile(filePath: string, id: string | null = null, lib
 			sampleRate: format.sampleRate || 0,
 			channels: format.numberOfChannels || 0,
 			playCount: 0,
+			fileExists: true,
+			addedAt: new Date().toISOString(),
 		}
 
 		return song
@@ -188,11 +190,13 @@ interface AddSongsResult {
 }
 
 /**
- * 批量添加歌曲到数据库（事务批量 upsert），支持进度回调
+ * 批量添加歌曲到数据库（事务批量 upsert），支持进度回调。
+ * forceUpdate 用于强制重扫：即使 mtime 未变化也更新元数据，但保留 id、playCount、addedAt。
  */
 async function addSongs(
 	newSongs: Song[],
-	progressCallback: ((data: { processed: number; total: number }) => void) | null = null
+	progressCallback: ((data: { processed: number; total: number }) => void) | null = null,
+	forceUpdate = false
 ): Promise<AddSongsResult> {
 	if (!Array.isArray(newSongs) || newSongs.length === 0) {
 		return { addedCount: 0, updatedCount: 0, failedPaths: [] }
@@ -204,7 +208,7 @@ async function addSongs(
 	let updatedCount = 0
 	const failedPaths: string[] = []
 
-	const selectByPath = stmt("SELECT id, modifiedAt FROM songs WHERE filePath = ?")
+	const selectByPath = stmt("SELECT id, modifiedAt, playCount, addedAt, fileExists FROM songs WHERE filePath = ?")
 	const insertStmt = stmt(INSERT_SONG_SQL)
 	const updateStmt = stmt(UPDATE_SONG_SQL)
 
@@ -221,10 +225,22 @@ async function addSongs(
 			}
 
 			try {
-				const existing = selectByPath.get(song.filePath) as { id: string; modifiedAt: number | null } | undefined
+				const existing = selectByPath.get(song.filePath) as
+					| { id: string; modifiedAt: number | null; playCount: number; addedAt: string | null; fileExists: number | null }
+					| undefined
 				if (existing) {
-					if (existing.modifiedAt !== (song.modifiedAt ?? null)) {
-						updateStmt.run(songToParams({ ...song, id: existing.id }))
+					const metadataChanged = existing.modifiedAt !== (song.modifiedAt ?? null)
+					const fileWasMissing = existing.fileExists !== 1
+					if (forceUpdate || metadataChanged || fileWasMissing) {
+						updateStmt.run(
+							songToParams({
+								...song,
+								id: existing.id,
+								playCount: existing.playCount,
+								addedAt: existing.addedAt ?? song.addedAt,
+								fileExists: true,
+							})
+						)
 						updatedCount++
 					}
 				} else {

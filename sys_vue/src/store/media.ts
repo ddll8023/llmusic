@@ -288,7 +288,7 @@ export const useMediaStore = defineStore('media', {
 			return promise
 		},
 
-		async scanMusic(libraryId: string, clearExisting = true) {
+		async scanMusic(libraryId: string, forceReparse = true) {
 			if (!libraryId) return
 			this.scanning = true
 			this.scanProgress = { phase: 'starting' as ScanPhase, processed: 0, total: 0, message: '正在准备开始扫描...' }
@@ -309,7 +309,7 @@ export const useMediaStore = defineStore('media', {
 			}
 
 			try {
-				const result = await window.electronAPI.scanMusic({ libraryId, clearExisting })
+				const result = await window.electronAPI.scanMusic({ libraryId, forceReparse })
 
 				if (result.success && !result.canceled && this.activeLibraryId === libraryId) {
 					const playerStore = usePlayerStore()

@@ -6,15 +6,17 @@ import { v4 as uuidv4 } from "uuid"
 import { SUPPORTED_AUDIO_EXTENSIONS } from "../../constants/formats"
 import { extractLyrics } from "../../utils/lyrics"
 
-/** 增量扫描：库中已有文件映射（filePath → { id, modifiedAt }），全量重扫时为 undefined */
+/** 扫描复用：库中已有文件映射（filePath → { id, modifiedAt }） */
 interface ExistingFileEntry {
 	id: string
 	modifiedAt: number | null
 }
 
-const existingFiles: Record<string, ExistingFileEntry> | undefined = (
-	workerData as { existingFiles?: Record<string, ExistingFileEntry> } | undefined
-)?.existingFiles
+const workerOptions = workerData as
+	| { existingFiles?: Record<string, ExistingFileEntry>; forceReparse?: boolean }
+	| undefined
+const existingFiles = workerOptions?.existingFiles
+const forceReparse = workerOptions?.forceReparse === true
 
 /** 扫描失败文件记录 */
 interface FailedFile {
@@ -215,16 +217,21 @@ interface ParsedSong {
 	title: string
 	artist: string
 	album: string
+	albumArtist: string
 	duration: number
 	filePath: string
 	cover: string
+	hasCover: boolean
 	lyrics: string | null
 	hasLyrics: boolean
 	libraryId: string
 	bitrate: number
 	sampleRate: number
+	channels: number
 	format: string
 	fileSize: number
+	modifiedAt: number
+	fileExists: boolean
 	year: number | null
 	genre: string | null
 	trackNumber: number | null
@@ -285,7 +292,7 @@ async function parseAudioFiles(filePaths: string[], libraryId: string): Promise<
 
 /**
  * 解析单个音频文件
- * 增量扫描：mtime 与库中记录一致的文件跳过解析（复用已有记录，不上报）
+ * 普通扫描：mtime 与库中记录一致的文件跳过解析；forceReparse 时始终重新解析
  */
 async function parseAudioFile(filePath: string, libraryId: string): Promise<ParsedSong | null> {
 	if (!filePath || typeof filePath !== "string") {
@@ -295,8 +302,8 @@ async function parseAudioFile(filePath: string, libraryId: string): Promise<Pars
 	try {
 		const stats = await fs.stat(filePath)
 
-		// 增量跳过：文件未变更则不重新解析
-		if (existingFiles) {
+		// 增量跳过：文件未变更则不重新解析；强制重扫时跳过该优化
+		if (!forceReparse && existingFiles) {
 			const existing = existingFiles[filePath]
 			if (existing && existing.modifiedAt !== null && existing.modifiedAt === stats.mtime.getTime()) {
 				scanState.skippedCount++
@@ -321,19 +328,24 @@ async function parseAudioFile(filePath: string, libraryId: string): Promise<Pars
 				path.basename(filePath, path.extname(filePath)),
 			artist: metadata.common.artist || "未知艺术家",
 			album: metadata.common.album || "未知专辑",
+			albumArtist: metadata.common.albumartist || metadata.common.artist || "未知艺术家",
 			duration: metadata.format.duration || 0,
 			filePath: filePath,
 			cover: hasCover ? "embedded" : "none",
+			hasCover,
 			lyrics: lyricsResult.lyrics,
 			hasLyrics: lyricsResult.hasLyrics,
 			libraryId: libraryId,
 			bitrate: metadata.format.bitrate || 0,
 			sampleRate: metadata.format.sampleRate || 0,
+			channels: metadata.format.numberOfChannels || 0,
 			format:
 				metadata.format.container ||
 				path.extname(filePath).substring(1) ||
 				"未知格式",
 			fileSize: stats.size || 0,
+			modifiedAt: stats.mtime.getTime(),
+			fileExists: true,
 			year: metadata.common.year || null,
 			genre:
 				(Array.isArray(metadata.common.genre) && metadata.common.genre.length > 0

@@ -80,9 +80,16 @@ interface WorkerMessage {
  */
 async function scanMusic(
 	libraryId: string,
-	clearExisting = false,
+	forceReparse = false,
 	progressCallback: ProgressCallback = () => {}
-): Promise<{ success: boolean; canceled?: boolean; count?: number; failedCount?: number; error?: string }> {
+): Promise<{
+	success: boolean
+	canceled?: boolean
+	count?: number
+	failedCount?: number
+	removedCount?: number
+	error?: string
+}> {
 	if (!libraryId || typeof libraryId !== "string") {
 		throw new Error("必须提供有效的音乐库ID")
 	}
@@ -113,11 +120,10 @@ async function scanMusic(
 				reject(new Error("扫描操作超时"))
 			})
 
-			// 统一增量 upsert：始终把库中已有 {filePath → {id, modifiedAt}} 传给 worker，
-			// mtime 未变化的文件跳过解析；不预先清空任何记录，
-			// 扫描失败/取消时现有数据保持完整。磁盘上已消失的文件
-			// 由 worker 上报 missingPaths，扫描成功入库后差量清理。
-			// clearExisting 参数仅为兼容 IPC 契约保留，不再触发破坏性清空。
+			// 统一 upsert：始终把库中已有 {filePath → {id, modifiedAt}} 传给 worker。
+			// 普通扫描跳过 mtime 未变化文件；forceReparse 强制重新解析，
+			// 两种模式都不预先清空记录，扫描失败/取消时现有数据保持完整。
+			// 磁盘上已消失的文件由 worker 上报 missingPaths，成功且完整扫描后差量清理。
 			const existingSongs = await getSongsByLibrary(libraryId)
 			const existingFiles: Record<string, { id: string; modifiedAt: number | null }> = {}
 			for (const song of existingSongs) {
@@ -137,12 +143,12 @@ async function scanMusic(
 			})
 
 			scanState.currentWorker = new Worker(path.join(__dirname, "ScannerWorker.js"), {
-				workerData: existingFiles ? { existingFiles } : {},
+				workerData: { existingFiles, forceReparse },
 			})
 
 			const worker = scanState.currentWorker
 
-			worker.on("message", handleWorkerMessage(libraryId, generation, progressCallback, resolve, reject))
+			worker.on("message", handleWorkerMessage(libraryId, forceReparse, generation, progressCallback, resolve, reject))
 
 			worker.on("error", (error: Error) => {
 				if (scanState.generation !== generation) return
@@ -179,7 +185,6 @@ async function scanMusic(
 				type: "start",
 				libraryId,
 				dirPath,
-				clearExisting,
 			})
 
 			progressCallback({
@@ -198,9 +203,16 @@ async function scanMusic(
 
 function handleWorkerMessage(
 	libraryId: string,
+	forceReparse: boolean,
 	generation: number,
 	progressCallback: ProgressCallback,
-	resolve: (value: { success: boolean; canceled?: boolean; count?: number; failedCount?: number }) => void,
+	resolve: (value: {
+		success: boolean
+		canceled?: boolean
+		count?: number
+		failedCount?: number
+		removedCount?: number
+	}) => void,
 	reject: (reason: Error) => void
 ): (message: WorkerMessage) => Promise<void> {
 	return async (message: WorkerMessage) => {
@@ -228,6 +240,7 @@ function handleWorkerMessage(
 			case "complete":
 				await handleScanComplete(
 					libraryId,
+					forceReparse,
 					message.data as {
 						songs?: unknown[]
 						failedFiles?: FailedFile[]
@@ -262,6 +275,7 @@ function handleWorkerMessage(
 
 async function handleScanComplete(
 	libraryId: string,
+	forceReparse: boolean,
 	data: {
 		songs?: unknown[]
 		failedFiles?: FailedFile[]
@@ -270,7 +284,7 @@ async function handleScanComplete(
 		scanIncomplete?: boolean
 	},
 	progressCallback: ProgressCallback,
-	resolve: (value: { success: boolean; count?: number; failedCount?: number }) => void,
+	resolve: (value: { success: boolean; count?: number; failedCount?: number; removedCount?: number }) => void,
 	reject: (reason: Error) => void
 ): Promise<void> {
 	const songs = data?.songs
@@ -299,14 +313,18 @@ async function handleScanComplete(
 	})
 
 	try {
-		await addSongs(songs as Parameters<typeof addSongs>[0], ({ processed, total }) => {
-			progressCallback({
-				phase: "saving_to_db",
-				message: `正在保存到数据库... ${processed}/${total}`,
-				processed,
-				total,
-			})
-		})
+		await addSongs(
+			songs as Parameters<typeof addSongs>[0],
+			({ processed, total }) => {
+				progressCallback({
+					phase: "saving_to_db",
+					message: `正在保存到数据库... ${processed}/${total}`,
+					processed,
+					total,
+				})
+			},
+			forceReparse
+		)
 
 		// 只有完整遍历目录后，missingPaths 才能作为删除依据。
 		// 任一子目录读取失败都跳过清理，避免把不可访问文件误判为已删除。
@@ -341,6 +359,7 @@ async function handleScanComplete(
 			success: true,
 			count: songs.length,
 			failedCount: failedFiles.length,
+			removedCount,
 		})
 	} catch (error) {
 		const err = error as Error

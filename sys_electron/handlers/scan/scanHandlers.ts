@@ -26,7 +26,7 @@ function createScanHandlers(mainWindow: Electron.BrowserWindow): IpcHandlerModul
 			channel: CHANNELS.SCAN_MUSIC_START,
 			handler: async (
 				_event: Electron.IpcMainInvokeEvent,
-				{ libraryId, clearExisting = false }: { libraryId: string; clearExisting?: boolean }
+				{ libraryId, forceReparse = false }: { libraryId: string; forceReparse?: boolean }
 			) => {
 				if (_isScanActive) {
 					return { success: false, error: "已有扫描任务正在进行中" }
@@ -44,7 +44,7 @@ function createScanHandlers(mainWindow: Electron.BrowserWindow): IpcHandlerModul
 
 				_isScanActive = true
 				try {
-					const result = await scanMusic(libraryId, clearExisting, (progress) => {
+					const result = await scanMusic(libraryId, forceReparse, (progress) => {
 						const now = Date.now()
 						const isFinal = ["complete", "error", "canceled"].includes(progress.phase)
 						if (isFinal || now - _lastProgressTime >= PROGRESS_THROTTLE_MS) {
