@@ -143,15 +143,20 @@ watch(
 			<div v-if="!playerStore.isOnlineSong && isLoading"
 				class="flex flex-col items-center justify-center flex-1 gap-4 text-content-secondary p-8 max-md:gap-3 max-md:p-4">
 				<div class="w-8 h-8 border-3 border-surface-overlay border-t-accent-green rounded-full spin max-md:w-7 max-md:h-7 max-md:border-2"></div>
-				<span class="text-sm font-medium max-md:text-xs">正在加载...</span>
+				<span class="text-sm font-medium max-md:text-xs">正在加载…</span>
 			</div>
 
 			<ul v-else-if="displaySongs.length > 0" ref="songListRef"
 				class="list-none m-0 p-0 overflow-y-auto flex-1 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-surface-base [&::-webkit-scrollbar-thumb]:bg-overlay-medium [&::-webkit-scrollbar-thumb]:rounded-[4px] [&::-webkit-scrollbar-thumb]:transition-colors [&::-webkit-scrollbar-thumb]:duration-200 [&::-webkit-scrollbar-thumb:hover]:bg-overlay-light max-md:[&::-webkit-scrollbar]:w-[6px]">
-				<li v-for="item in displaySongs" :key="item.id" :data-song-id="item.id" @click="playDisplaySong(item)"
+				<li v-for="item in displaySongs" :key="item.id" :data-song-id="item.id" role="button" tabindex="0"
+					@click="playDisplaySong(item)"
+					@keydown.enter.prevent="playDisplaySong(item)"
+					@keydown.space.prevent="playDisplaySong(item)"
+					:aria-label="`播放 ${item.title} - ${item.artist}`"
 					:class="[
-						'group flex justify-between items-center px-4 py-3 cursor-pointer border-b border-surface-base transition-all duration-200 relative min-h-[60px]',
+						'group flex justify-between items-center px-4 py-3 cursor-pointer border-b border-surface-base transition-[background-color,box-shadow,transform] duration-200 relative min-h-[60px]',
 						'hover:bg-overlay-light active:bg-overlay-medium active:scale-[0.98]',
+						'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/40 focus-visible:z-10',
 						currentId === item.id
 							? 'bg-surface-overlay text-accent-green border-l-3 border-l-accent-green pl-[13px]'
 							: '',
@@ -172,7 +177,7 @@ watch(
 					<CustomButton v-if="!item.isOnline" type="icon-only" icon="trash" size="small"
 						@click.stop="handleRemove(item)"
 						:customClass="[
-							'min-w-8 min-h-8 shrink-0 transition-all duration-200',
+							'min-w-8 min-h-8 shrink-0 transition-[opacity,background-color,color] duration-200',
 							'max-md:min-w-7 max-md:min-h-7 max-md:opacity-100 max-md:visible',
 							'opacity-0 invisible group-hover:opacity-100 group-hover:visible',
 						].join(' ')" aria-label="从播放列表移除" />

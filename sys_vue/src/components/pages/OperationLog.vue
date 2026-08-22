@@ -105,6 +105,7 @@ function levelClass(level: string) {
         :model-value="operationLogStore.level"
         :options="levelOptions"
         placeholder="全部级别"
+        aria-label="日志级别筛选"
         customClass="w-36!"
         @update:model-value="onLevelChange"
       />
@@ -112,6 +113,7 @@ function levelClass(level: string) {
         :model-value="operationLogStore.logType"
         :options="typeOptions"
         placeholder="全部类型"
+        aria-label="日志类型筛选"
         customClass="w-36!"
         @update:model-value="onTypeChange"
       />
@@ -119,6 +121,8 @@ function levelClass(level: string) {
         v-model="keywordInput"
         placeholder="搜索关键词"
         size="medium"
+        aria-label="搜索关键词"
+        name="log-keyword" autocomplete="off"
         customClass="w-56!"
         @enter="onSearch"
       />
@@ -127,6 +131,7 @@ function levelClass(level: string) {
       <CustomSelect
         :model-value="cleanupRetentionDays"
         :options="cleanupOptions"
+        aria-label="日志保留期限"
         customClass="w-40!"
         @update:model-value="onCleanupRetentionChange"
       />
@@ -172,7 +177,7 @@ function levelClass(level: string) {
             <td colspan="7" class="px-4 py-8 text-center text-content-disabled">暂无日志</td>
           </tr>
           <tr v-if="operationLogStore.loading">
-            <td colspan="7" class="px-4 py-8 text-center text-content-disabled">加载中...</td>
+            <td colspan="7" class="px-4 py-8 text-center text-content-disabled">加载中…</td>
           </tr>
         </tbody>
       </table>

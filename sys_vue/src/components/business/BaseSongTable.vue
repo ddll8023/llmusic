@@ -319,8 +319,9 @@ function localRowClasses(row: TableRow): string[] {
   const isCurrent = currentSongId.value === row.rid
   const isChecked = props.showCheckbox && selectedIdSet.value.has(row.rid)
   return [
-    'group flex items-center h-[60px] px-2.5 border-b border-surface-base transition-all duration-200 cursor-pointer',
+    'group flex items-center h-[60px] px-2.5 border-b border-surface-base transition-[background-color,box-shadow,transform] duration-200 cursor-pointer',
     'hover:bg-overlay-light active:bg-overlay-medium active:scale-[0.98]',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/40',
     isCurrent ? 'text-accent-green bg-accent-green/10 border-l-[3px] border-l-accent-green pl-[7px]' : '',
     isChecked ? 'bg-accent-green/[0.04] shadow-[inset_3px_0_0_0_rgba(76,175,80,0.5)]' : '',
   ]
@@ -534,7 +535,7 @@ defineExpose({
     <!-- 加载状态（local 首次加载） -->
     <div v-if="mode === 'local' && loading && songs.length === 0"
       class="flex items-center justify-center flex-1 p-8">
-      <LoadingSpinner :text="loadingText || '加载中...'" />
+      <LoadingSpinner :text="loadingText || '加载中…'" />
     </div>
 
     <!-- 错误提示（online 模式） -->
@@ -575,17 +576,21 @@ defineExpose({
 
         <!-- local 表头 -->
         <template v-else>
-          <div v-for="h in headers" :key="h.key"
-            :class="[
-              'flex items-center p-2 font-medium text-sm whitespace-nowrap overflow-hidden text-ellipsis',
-              h.sortable ? 'cursor-pointer transition-colors duration-200 hover:text-content-base' : ''
-            ]"
-            :style="{ width: h.width, flexShrink: h.key === 'index' || h.key === 'cover' || h.key === 'checkbox' ? 0 : undefined }"
-            @click="h.sortable ? handleSort(h.key) : null">
-            {{ h.label }}
-            <FAIcon v-if="h.sortable && sortBy === h.key"
-              :name="sortDirection === 'asc' ? 'sort-asc' : 'sort-desc'" size="small" class="ml-[5px]" />
-          </div>
+          <template v-for="h in headers" :key="h.key">
+            <button v-if="h.sortable" type="button"
+              class="flex items-center p-2 font-medium text-sm whitespace-nowrap overflow-hidden text-ellipsis cursor-pointer transition-colors duration-200 hover:text-content-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/40"
+              :style="{ width: h.width, flexShrink: 0 }"
+              @click="handleSort(h.key)">
+              {{ h.label }}
+              <FAIcon v-if="sortBy === h.key"
+                :name="sortDirection === 'asc' ? 'sort-asc' : 'sort-desc'" size="small" class="ml-[5px]" />
+            </button>
+            <div v-else
+              class="flex items-center p-2 font-medium text-sm whitespace-nowrap overflow-hidden text-ellipsis"
+              :style="{ width: h.width, flexShrink: h.key === 'index' || h.key === 'cover' || h.key === 'checkbox' ? 0 : undefined }">
+              {{ h.label }}
+            </div>
+          </template>
           <!-- 操作列留白 -->
           <div v-if="actionColumnType !== 'none'" class="shrink-0 p-2" style="width:80px"></div>
         </template>
@@ -633,7 +638,10 @@ defineExpose({
           <div v-if="mode === 'local'"
             :class="localRowClasses(row)"
             :data-song-id="row.rid"
+            role="button" tabindex="0" :aria-label="`${getTitle(row.song)} - ${getArtist(row.song)}`"
             @dblclick="handlePlaySong(row.song)"
+            @keydown.enter.prevent="handlePlaySong(row.song)"
+            @keydown.space.prevent="handlePlaySong(row.song)"
             @mouseenter="hoveredSongId = row.rid"
             @mouseleave="hoveredSongId = null"
             @contextmenu="handleContextMenu($event, row.song)">
@@ -654,15 +662,16 @@ defineExpose({
             <!-- 封面 -->
             <div v-if="showCover" class="p-2 flex items-center" style="width:50px;flex-shrink:0">
               <div class="relative w-10 h-10 rounded overflow-hidden shrink-0">
-                <img :src="getLocalCoverUrl(row.rid)" alt="封面"
+                <img :src="getLocalCoverUrl(row.rid)" alt="封面" width="40" height="40"
                   class="w-full h-full object-cover rounded bg-surface-overlay shadow-md transition-transform duration-200 group-hover:scale-110"
                   @error.once="songCovers[row.rid] = placeholderCover" />
                 <transition name="fade">
-                  <div v-if="hoveredSongId === row.rid"
-                    class="absolute inset-0 bg-overlay-dark flex items-center justify-center cursor-pointer rounded"
+                  <button v-if="hoveredSongId === row.rid" type="button"
+                    class="absolute inset-0 bg-overlay-dark flex items-center justify-center cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60"
+                    :aria-label="'播放 ' + getTitle(row.song)"
                     @click="handlePlaySong(row.song)">
                     <FAIcon name="play" size="large" color="primary" />
-                  </div>
+                  </button>
                 </transition>
               </div>
             </div>
@@ -717,7 +726,10 @@ defineExpose({
             :class="onlineRowClasses(row)"
             :style="gridTemplateStyle"
             :data-song-id="row.rid"
-            @click="handleRowClick(row.song)">
+            role="button" tabindex="0" :aria-label="`${getTitle(row.song)} - ${getArtist(row.song)}`"
+            @click="handleRowClick(row.song)"
+            @keydown.enter.prevent="handleRowClick(row.song)"
+            @keydown.space.prevent="handleRowClick(row.song)">
 
             <!-- 复选框 -->
             <div v-if="showCheckbox" class="flex items-center justify-center" @click.stop>
@@ -731,7 +743,7 @@ defineExpose({
             <div v-if="showCover" class="flex items-center">
               <template v-if="getOnlineCoverUrl(row.song) && !coverErrorFlags[row.rid]">
                 <img :src="getOnlineCoverUrl(row.song)"
-                  :alt="getTitle(row.song)" loading="lazy"
+                  :alt="getTitle(row.song)" loading="lazy" width="36" height="36"
                   class="w-9 h-9 rounded object-cover bg-surface-overlay"
                   @error.once="coverErrorFlags[row.rid] = true" />
               </template>
@@ -772,18 +784,19 @@ defineExpose({
             <!-- 操作列：播放 / 下载 -->
             <div v-if="showAction" class="flex items-center justify-center gap-1" @click.stop>
               <button
-                class="w-[26px] h-[26px] inline-flex items-center justify-center cursor-pointer select-none disabled:opacity-30 disabled:cursor-not-allowed hover:brightness-125 transition-all duration-150"
+                class="w-[26px] h-[26px] inline-flex items-center justify-center cursor-pointer select-none disabled:opacity-30 disabled:cursor-not-allowed hover:brightness-125 transition-[filter,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/40"
                 style="color:#4caf50"
                 :disabled="!row.song.songUrl?.url"
                 :title="row.song.songUrl?.url ? (unifyActions ? '播放' : '试听') : (unifyActions ? '无可用的播放链接' : '登录后可试听')"
+                :aria-label="unifyActions ? '播放' : '试听'"
                 @click="handlePlaySong(row.song)">
                 <FAIcon name="play" size="small" color="current" />
               </button>
               <button
-                class="w-[26px] h-[26px] inline-flex items-center justify-center cursor-pointer select-none disabled:opacity-30 disabled:cursor-not-allowed hover:brightness-125 transition-all duration-150"
+                class="w-[26px] h-[26px] inline-flex items-center justify-center cursor-pointer select-none disabled:opacity-30 disabled:cursor-not-allowed hover:brightness-125 transition-[filter,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/40"
                 style="color:#4caf50"
                 :disabled="!row.song.songUrl?.url || officialDisabled || isDownloading(row.rid)"
-                title="下载"
+                title="下载" aria-label="下载"
                 @click="emit('download', row.song)">
                 <FAIcon :name="isDownloading(row.rid) ? 'spinner' : 'download'" size="small" color="current" />
               </button>
@@ -814,7 +827,8 @@ defineExpose({
       class="fixed inset-0 bg-overlay-dark flex items-center justify-center z-[300] fade-in"
       @click.self="closeSongInfoDialog">
       <div
-        class="dialog-content bg-surface-elevated p-6 rounded-lg w-[90%] max-w-[500px] border border-line-base shadow-[0_10px_25px_rgba(0,0,0,0.5)] max-h-[80vh] overflow-y-auto">
+        class="dialog-content bg-surface-elevated p-6 rounded-lg w-[90%] max-w-[500px] border border-line-base shadow-[0_10px_25px_rgba(0,0,0,0.5)] max-h-[80vh] overflow-y-auto"
+        role="dialog" aria-modal="true" aria-label="歌曲信息" tabindex="-1">
         <h2 class="mt-0 mb-5 text-accent-green border-b border-line-base pb-2.5 text-lg font-medium">歌曲信息</h2>
         <div class="grid grid-cols-2 gap-2.5 mb-4">
           <div class="p-2.5 bg-surface-base rounded border border-line-base">

@@ -41,7 +41,7 @@ const iconSizeMap: Record<string, "small"|"medium"> = { small: 'small', medium: 
 
 const boxClasses = computed(() => {
 	const classes = [
-		'rounded-[3px] border-2 flex items-center justify-center transition-all duration-200',
+		'rounded-[3px] border-2 flex items-center justify-center transition-[background-color,border-color,box-shadow] duration-200',
 		sizeBoxMap[props.size],
 	]
 

@@ -29,7 +29,7 @@ const props = withDefaults(
 		showSearch: false,
 		manualSearch: false,
 		searchValue: '',
-		searchPlaceholder: '搜索...',
+		searchPlaceholder: '搜索…',
 		actions: () => [],
 	}
 )
@@ -106,6 +106,7 @@ function handleEnter() {
 			<div v-if="showSearch" class="shrink-0 max-md:w-full flex items-center gap-2">
 				<CustomInput v-model="localSearchValue" type="text" :placeholder="searchPlaceholder"
 					prefixIcon="search" clearable customClass="w-[300px] max-md:w-full"
+					aria-label="搜索" name="content-search" autocomplete="off"
 					@enter="handleEnter"
 					@clear="handleClear" />
 				<CustomButton v-if="manualSearch" type="primary" size="small" icon="search"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useId } from 'vue';
 import FAIcon from '../common/FAIcon.vue';
 
 const props = withDefaults(defineProps<{
@@ -26,6 +27,9 @@ const props = withDefaults(defineProps<{
 	step?: string | number
 	maxlength?: string | number
 	customClass?: string
+	id?: string
+	name?: string
+	autocomplete?: string
 }>(), {
 	type: 'text',
 	size: 'medium',
@@ -46,6 +50,9 @@ const props = withDefaults(defineProps<{
 	helperText: '',
 	errorMessage: '',
 	customClass: '',
+	id: '',
+	name: '',
+	autocomplete: '',
 })
 
 const emit = defineEmits<{
@@ -61,6 +68,8 @@ const emit = defineEmits<{
 const inputRef = ref<any>(null);
 const isFocused = ref(false);
 const showPasswordToggle = ref(false);
+const uid = useId();
+const inputId = computed(() => props.id || `custom-input-${uid}`);
 
 const computedType = computed(() => props.type === 'password' && showPasswordToggle.value ? 'text' : props.type);
 
@@ -87,7 +96,7 @@ const isReadonly = computed(() => props.readonly ? 'bg-surface-elevated cursor-d
 
 const inputWrapperClasses = computed(() => {
     return [
-        'relative flex items-center bg-surface-base border-2 border-line-base rounded-lg transition-all duration-200 overflow-hidden',
+        'relative flex items-center bg-surface-base border-2 border-line-base rounded-lg transition-[background-color,border-color,box-shadow] duration-200 overflow-hidden',
         sizeMap[props.size],
         stateClasses.value,
         isDisabled.value,
@@ -124,7 +133,7 @@ defineExpose({ focus, blur });
 <template>
     <div class="flex flex-col gap-1.5 w-full">
         <!-- 标签 -->
-        <label v-if="label" :class="labelClasses">
+        <label v-if="label" :for="inputId" :class="labelClasses">
             {{ label }}<span v-if="required" class="text-accent-danger"> *</span>
         </label>
 
@@ -138,6 +147,7 @@ defineExpose({ focus, blur });
 
             <!-- 输入框 -->
             <input ref="inputRef"
+                :id="inputId" :name="name" :autocomplete="autocomplete"
                 :type="computedType" :value="modelValue" :placeholder="placeholder"
                 :disabled="disabled" :readonly="readonly" :required="required" :autofocus="autofocus"
                 :min="min" :max="max" :step="step" :maxlength="maxlength"
@@ -150,11 +160,17 @@ defineExpose({ focus, blur });
 
             <!-- 后缀图标区域 -->
             <div v-if="hasIcon && (suffixIcon || showClearButton || showPasswordButton)" class="flex items-center gap-1.5 shrink-0">
-                <FAIcon v-if="showClearButton" name="times" size="small" color="secondary" :clickable="true"
-                    class="opacity-70 hover:opacity-100 transition-opacity duration-200" @click="handleClear" />
-                <FAIcon v-if="showPasswordButton" :name="showPasswordToggle ? 'eye-slash' : 'eye'" size="small"
-                    color="secondary" :clickable="true"
-                    class="opacity-70 hover:opacity-100 transition-opacity duration-200" @click="togglePasswordVisibility" />
+                <button v-if="showClearButton" type="button" aria-label="清空输入"
+                    class="flex items-center opacity-70 hover:opacity-100 transition-opacity duration-200"
+                    @click="handleClear">
+                    <FAIcon name="times" size="small" color="secondary" />
+                </button>
+                <button v-if="showPasswordButton" type="button"
+                    :aria-label="showPasswordToggle ? '隐藏密码' : '显示密码'"
+                    class="flex items-center opacity-70 hover:opacity-100 transition-opacity duration-200"
+                    @click="togglePasswordVisibility">
+                    <FAIcon :name="showPasswordToggle ? 'eye-slash' : 'eye'" size="small" color="secondary" />
+                </button>
                 <FAIcon v-if="suffixIcon && !showClearButton && !showPasswordButton"
                     :name="suffixIcon" :size="iconSizeMap[size]" :color="iconColor" />
             </div>

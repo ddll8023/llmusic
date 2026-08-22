@@ -35,9 +35,9 @@ const visiblePages = computed(() => {
   const pages: (number | string)[] = [1]
   const start = Math.max(2, current - 1)
   const end = Math.min(total - 1, current + 1)
-  if (start > 2) pages.push('...')
+  if (start > 2) pages.push('…')
   for (let i = start; i <= end; i++) pages.push(i)
-  if (end < total - 1) pages.push('...')
+  if (end < total - 1) pages.push('…')
   pages.push(total)
   return pages
 })
@@ -65,24 +65,25 @@ function handlePageSizeChange(v: any) {
       <div v-if="showSizeSelector" class="w-px h-4 bg-line-base"></div>
       <div v-if="showSizeSelector" class="w-[72px]">
         <CustomSelect :model-value="pageSize" :options="pageSizeOptions.map(v => ({ label: String(v), value: v }))"
-          :size="size" placement="top" @change="handlePageSizeChange" />
+          :size="size" placement="top" aria-label="每页条数" @change="handlePageSizeChange" />
       </div>
       <span v-if="showSizeSelector" class="text-xs text-content-tertiary">首/页</span>
     </div>
 
     <div class="flex items-center gap-1">
       <button class="page-btn page-btn--default" :class="{ 'page-btn--disabled': page <= 1 }"
-        :disabled="page <= 1" @click="emit('page-change', page - 1)">
+        :disabled="page <= 1" aria-label="上一页" @click="emit('page-change', page - 1)">
         <FAIcon name="chevron-left" size="small" color="secondary" />
       </button>
       <template v-for="(p, idx) in visiblePages" :key="idx">
-        <button v-if="p !== '...'" class="page-btn"
+        <button v-if="p !== '…'" class="page-btn"
           :class="p === page ? 'page-btn--active' : 'page-btn--default'"
+          :aria-label="`第 ${p} 页`" :aria-current="p === page ? 'page' : undefined"
           @click="emit('page-change', Number(p))">{{ p }}</button>
-        <span v-else class="px-1 text-xs text-content-disabled select-none">...</span>
+        <span v-else class="px-1 text-xs text-content-disabled select-none" aria-hidden="true">…</span>
       </template>
       <button class="page-btn page-btn--default" :class="{ 'page-btn--disabled': page >= totalPages }"
-        :disabled="page >= totalPages" @click="emit('page-change', page + 1)">
+        :disabled="page >= totalPages" aria-label="下一页" @click="emit('page-change', page + 1)">
         <FAIcon name="chevron-right" size="small" color="secondary" />
       </button>
     </div>
@@ -101,7 +102,8 @@ function handlePageSizeChange(v: any) {
 @reference "../../styles/tailwind-entry.css";
 .page-btn {
   @apply w-8 h-8 inline-flex items-center justify-center rounded-lg text-xs font-medium
-    transition-[background-color,color,transform,box-shadow] duration-200 cursor-pointer select-none outline-none;
+    transition-[background-color,color,transform,box-shadow] duration-200 cursor-pointer select-none outline-none
+    focus-visible:ring-2 focus-visible:ring-accent-green/50;
 }
 .page-btn--default {
   @apply text-content-secondary hover:bg-overlay-light hover:text-content-base

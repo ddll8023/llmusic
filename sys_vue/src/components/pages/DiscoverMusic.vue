@@ -33,9 +33,9 @@ const urlTypeOptions = [
 ]
 
 const stepTextMap: Record<string, string> = {
-  searching: '正在搜索歌曲...',
-  covers: '正在加载封面...',
-  urls: '正在获取下载链接...',
+  searching: '正在搜索歌曲…',
+  covers: '正在加载封面…',
+  urls: '正在获取下载链接…',
   done: '搜索完成',
 }
 const stepText = computed(() => stepTextMap[discoverStore.searchStep] || '')
@@ -131,18 +131,20 @@ async function handleRetryFailed() {
 
         <template v-if="discoverStore.searchMode === 'link'">
           <div class="w-[130px]">
-            <CustomSelect v-model="discoverStore.urlType" :options="urlTypeOptions" size="medium" />
+            <CustomSelect v-model="discoverStore.urlType" :options="urlTypeOptions" size="medium" aria-label="链接类型" />
           </div>
           <div class="flex-1">
             <CustomInput v-model="discoverStore.searchUrl" type="text"
-              placeholder="粘贴 QQ 音乐分享链接..." size="medium"
+              placeholder="粘贴 QQ 音乐分享链接…" size="medium" aria-label="QQ 音乐分享链接"
+              autocomplete="off" name="search-url"
               @enter="discoverStore.handleSearch" />
           </div>
         </template>
         <template v-else>
           <div class="flex-1">
             <CustomInput v-model="discoverStore.keyword" type="text"
-              placeholder="输入歌曲名称..." size="medium"
+              placeholder="输入歌曲名称…" size="medium" aria-label="搜索关键词"
+              autocomplete="off" name="search-keyword"
               @enter="discoverStore.handleSearch" />
           </div>
         </template>
@@ -160,7 +162,7 @@ async function handleRetryFailed() {
     </header>
 
     <!-- ═══ 内容区 ═══ -->
-    <main class="flex-1 overflow-hidden flex flex-col">
+    <div class="flex-1 overflow-hidden flex flex-col">
         <BaseSongTable mode="online"
           :songs="discoverStore.searchResults"
           :start-index="(discoverStore.page - 1) * discoverStore.pageSize + 1"
@@ -187,7 +189,7 @@ async function handleRetryFailed() {
           :total="discoverStore.total"
           @page-change="discoverStore.setPage"
           @page-size-change="discoverStore.setPageSize" />
-    </main>
+    </div>
 
     <!-- 批量下载进度弹窗 -->
     <BatchDownloadDialog :progress="discoverStore.batchProgress"

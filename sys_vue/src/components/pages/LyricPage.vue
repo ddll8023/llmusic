@@ -92,12 +92,16 @@
 						<div class="lyric-page__lyrics-wrapper py-[50%]" :key="'lyrics-' + songKey">
 							<div v-for="(line, index) in displayLines" :key="index"
 								class="lyric-page__lyric-line group/line text-lg font-medium p-3 px-10 rounded-xl leading-relaxed cursor-pointer text-content-disabled relative text-center my-1.5"
+								role="button" tabindex="0"
+								:aria-label="`跳转到第 ${index + 1} 行歌词`"
 								:class="[
 									index === lyricsStore.currentIndex ? 'lyric-page__lyric-line--active' : '',
 									lineDistanceClass(index)
 								]"
 								:ref="el => setLyricLineRef(el, index)"
-								@click="seekToLyric(index)">
+								@click="seekToLyric(index)"
+								@keydown.enter.prevent="seekToLyric(index)"
+								@keydown.space.prevent="seekToLyric(index)">
 									<!-- 当前行左侧指示条 -->
 									<div class="lyric-page__lyric-indicator" v-if="index === lyricsStore.currentIndex">
 										<div class="lyric-page__lyric-indicator-inner"></div>
@@ -738,14 +742,14 @@ onUnmounted(() => {
 	opacity: 0;
 	transform: scale(0.85) translateY(40px);
 	filter: blur(10px);
-	transition: all 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0s 0.55s;
+	transition: opacity 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0s 0.55s;
 }
 .lyric-page--elastic.lyric-page--show {
 	opacity: 1;
 	transform: scale(1) translateY(0);
 	filter: blur(0);
 	visibility: visible;
-	transition: all 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0s;
+	transition: opacity 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0s;
 	pointer-events: all;
 }
 
@@ -754,14 +758,14 @@ onUnmounted(() => {
 	opacity: 0;
 	transform: scale(1.08);
 	filter: blur(18px);
-	transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s 0.5s;
+	transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1), transform 0.5s cubic-bezier(0.4, 0, 0.2, 1), filter 0.5s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s 0.5s;
 }
 .lyric-page--blur.lyric-page--show {
 	opacity: 1;
 	transform: scale(1);
 	filter: blur(0);
 	visibility: visible;
-	transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s;
+	transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1), transform 0.5s cubic-bezier(0.4, 0, 0.2, 1), filter 0.5s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s;
 	pointer-events: all;
 }
 /* 弹性入场子元素交错延迟 */

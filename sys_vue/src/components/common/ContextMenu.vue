@@ -30,21 +30,24 @@ const playlistStore = usePlaylistStore()
 const showPlaylistSubmenu = ref(false)
 const menuRef = ref<HTMLElement | null>(null)
 
-const menuStyle = computed(() => {
-	if (!props.x || !props.y) return { display: 'none' } as Record<string, string>
+// 菜单位置：在 show 后 nextTick 读取布局，避免渲染期 getBoundingClientRect
+const stylePos = ref<{ left: string; top: string } | null>(null)
+function recomputePos() {
+	if (!props.show || !menuRef.value) {
+		stylePos.value = null
+		return
+	}
 	let x = props.x,
 		y = props.y
-	if (menuRef.value) {
-		const rect = menuRef.value.getBoundingClientRect()
-		const vw = window.innerWidth,
-			vh = window.innerHeight,
-			pb = 90,
-			av = vh - pb
-		if (x + rect.width > vw) x = vw - rect.width - 5
-		if (y + rect.height > av) y = av - rect.height - 5
-	}
-	return { left: `${x}px`, top: `${y}px` }
-})
+	const rect = menuRef.value.getBoundingClientRect()
+	const vw = window.innerWidth,
+		vh = window.innerHeight,
+		pb = 90,
+		av = vh - pb
+	if (x + rect.width > vw) x = vw - rect.width - 5
+	if (y + rect.height > av) y = av - rect.height - 5
+	stylePos.value = { left: `${x}px`, top: `${y}px` }
+}
 
 const isCurrentSongPlaying = computed(
 	() =>
@@ -130,12 +133,16 @@ watch(
 	() => props.show,
 	(v) => {
 		if (!v) showPlaylistSubmenu.value = false
+		else nextTick(recomputePos)
 	}
 )
 
 onMounted(async () => {
 	document.addEventListener('click', handleDocumentClick)
-	if (props.show && menuRef.value) await nextTick()
+	if (props.show) {
+		await nextTick()
+		recomputePos()
+	}
 })
 onUnmounted(() => {
 	document.removeEventListener('click', handleDocumentClick)
@@ -144,9 +151,9 @@ onUnmounted(() => {
 
 <template>
 	<Transition name="context-menu">
-		<div v-if="show" ref="menuRef"
+		<div v-if="show" ref="menuRef" role="menu"
 			class="fixed z-[250] min-w-[200px] max-w-[250px] bg-surface-overlay rounded shadow-custom-hover overflow-hidden select-none border border-surface-overlay max-md:min-w-[180px] max-md:max-w-[220px]"
-			:style="menuStyle" @click.stop>
+			:style="stylePos || { display: 'none' }" @click.stop>
 		<div v-if="props.song" class="p-3 bg-surface-elevated border-b border-surface-overlay">
 			<div class="overflow-hidden">
 				<div class="font-medium text-sm text-content-base truncate">{{ props.song.title || '未知歌曲' }}</div>
@@ -157,50 +164,50 @@ onUnmounted(() => {
 		<div class="py-1">
 			<template v-for="item in availableMenuItems" :key="item.key">
 				<div v-if="item.hasSubmenu" class="border-b-0">
-					<div
-						class="flex items-center justify-between px-4 py-3 cursor-pointer text-sm text-content-base transition-[background-color] duration-200 hover:bg-overlay-light active:bg-overlay-medium"
+					<button type="button" role="menuitem"
+						class="flex items-center justify-between w-full px-4 py-3 cursor-pointer text-sm text-content-base transition-[background-color] duration-200 hover:bg-overlay-light active:bg-overlay-medium focus-visible:outline-none focus-visible:bg-overlay-light"
 						@click="showPlaylistSubmenu = !showPlaylistSubmenu; if (showPlaylistSubmenu && playlistStore.playlists.length === 0) playlistStore.loadPlaylists()">
 						<FAIcon :name="item.icon" size="medium" color="primary" class="mr-3 shrink-0" />
-						<span class="flex-1">{{ item.label }}</span>
+						<span class="flex-1 text-left">{{ item.label }}</span>
 						<FAIcon :name="showPlaylistSubmenu ? 'chevron-up' : 'chevron-down'" size="small" color="secondary"
 							class="ml-auto" />
-					</div>
+					</button>
 
-					<div v-if="showPlaylistSubmenu" class="bg-surface-base border-y border-surface-elevated">
+					<div v-if="showPlaylistSubmenu" role="group" class="bg-surface-base border-y border-surface-elevated">
 						<div v-if="playlistStore.loading"
-							class="px-4 py-2 pl-8 text-xs text-content-disabled italic cursor-default">加载中...</div>
+							class="px-4 py-2 pl-8 text-xs text-content-disabled italic cursor-default">加载中…</div>
 						<div v-else-if="playlistStore.error"
 							class="px-4 py-2 pl-8 text-xs text-accent-danger italic cursor-default">
 							{{ playlistStore.error }}</div>
 						<div v-else-if="playlistStore.playlists.length === 0"
 							class="px-4 py-2 pl-8 text-xs text-content-disabled italic cursor-default">暂无歌单</div>
 						<template v-else>
-							<div v-for="pl in playlistStore.playlists" :key="pl.id"
-								class="px-4 py-2 pl-8 text-xs flex items-center cursor-pointer transition-colors duration-200 hover:bg-overlay-light"
+							<button v-for="pl in playlistStore.playlists" :key="pl.id" type="button" role="menuitem"
+								class="block w-full px-4 py-2 pl-8 text-xs flex items-center cursor-pointer transition-colors duration-200 hover:bg-overlay-light focus-visible:outline-none focus-visible:bg-overlay-light"
 								@click.stop="handleAddToPlaylist(pl)">
 								<FAIcon name="music" size="small" color="primary" class="mr-2 shrink-0" />
 								<span>{{ pl.name }}</span>
-							</div>
+							</button>
 						</template>
-						<div
-							class="px-4 py-2 pl-8 text-xs flex items-center cursor-pointer border-t border-surface-overlay text-accent-green hover:bg-overlay-light"
+						<button type="button" role="menuitem"
+							class="block w-full px-4 py-2 pl-8 text-xs flex items-center cursor-pointer border-t border-surface-overlay text-accent-green hover:bg-overlay-light focus-visible:outline-none focus-visible:bg-overlay-light"
 							@click.stop="playlistStore.openCreatePlaylistDialog(); emit('close')">
 							<FAIcon name="plus-circle" size="small" color="accent" class="mr-2 shrink-0" />
 							<span>创建新歌单</span>
-						</div>
+						</button>
 					</div>
 				</div>
 
-				<div v-else @click="handleMenuAction(item.action)"
+				<button v-else type="button" role="menuitem" @click="handleMenuAction(item.action)"
 					:class="[
-						'flex items-center px-4 py-3 cursor-pointer text-sm transition-[background-color,color] duration-200',
+						'flex items-center w-full px-4 py-3 cursor-pointer text-sm transition-[background-color,color] duration-200 text-left',
 						item.class === 'delete' ? 'text-accent-danger border-t border-surface-overlay mt-1' : 'text-content-base',
-						'hover:bg-overlay-light active:bg-overlay-medium',
+						'hover:bg-overlay-light active:bg-overlay-medium focus-visible:outline-none focus-visible:bg-overlay-light',
 					]">
 					<FAIcon :name="item.icon" size="medium" :color="item.class === 'delete' ? 'danger' : 'primary'"
 						class="mr-3 shrink-0" />
 					<span>{{ item.label }}</span>
-				</div>
+				</button>
 			</template>
 		</div>
 	</div>

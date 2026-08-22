@@ -41,7 +41,7 @@ const iconClasses = computed(() => [
 	sizeMap[props.size],
 	colorMap[props.color],
 	props.clickable
-		? 'cursor-pointer transition-all duration-200 hover:text-accent-green-hover hover:scale-110 active:scale-95'
+		? 'cursor-pointer transition-[color,transform] duration-200 hover:text-accent-green-hover hover:scale-110 active:scale-95'
 		: '',
 ])
 </script>

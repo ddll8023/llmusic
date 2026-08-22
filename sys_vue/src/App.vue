@@ -140,6 +140,19 @@ const { startResize, handleDoubleClick: handleResizeHandleDoubleClick } = useSid
     onDragEnd: undefined
 });
 
+// 调宽把手键盘操作（←/→ 调整宽度）
+const handleResizeHandleKeydown = (e: KeyboardEvent) => {
+    const step = 10;
+    let next = uiStore.sidebarWidth;
+    if (e.key === 'ArrowLeft') next = Math.max(60, next - step);
+    else if (e.key === 'ArrowRight') next = Math.min(300, next + step);
+    else if (e.key === 'Home') next = 60;
+    else if (e.key === 'End') next = 300;
+    else return;
+    e.preventDefault();
+    uiStore.setSidebarWidth(next);
+};
+
 // 监听侧边栏状态变化
 watch([
     () => uiStore.sidebarWidth,
@@ -172,9 +185,12 @@ onUnmounted(() => {
         <div class="flex flex-1 overflow-hidden" :class="layoutClasses">
             <div class="sidebar-container">
                 <SideBar />
-                <div class="w-1 bg-line-base cursor-col-resize shrink-0 hover:bg-overlay-light" @mousedown="startResize" @dblclick="handleResizeHandleDoubleClick"></div>
+                <div class="w-1 bg-line-base cursor-col-resize shrink-0 hover:bg-overlay-light"
+                    role="separator" aria-orientation="vertical" aria-label="调整侧边栏宽度" tabindex="0"
+                    @mousedown="startResize" @dblclick="handleResizeHandleDoubleClick"
+                    @keydown="handleResizeHandleKeydown"></div>
             </div>
-            <div class="flex-1 flex flex-col overflow-hidden min-w-0">
+            <main class="flex-1 flex flex-col overflow-hidden min-w-0">
                 <MusicLibrary v-if="uiStore.currentView === 'main'" />
                 <DiscoverMusic v-else-if="uiStore.currentView === 'discover'" />
                 <MetadataManager v-else-if="uiStore.currentView === 'metadata'" />
@@ -183,7 +199,7 @@ onUnmounted(() => {
                 <PlaylistContent v-else-if="uiStore.currentView === 'playlist'"
                     :navigate-to-main="() => uiStore.setView('main')" />
                 <QQMusicPlaylistDetail v-else-if="uiStore.currentView === 'qq-playlist-detail'" />
-            </div>
+            </main>
         </div>
         <div class="playlist-container" :class="{ 'is-visible': uiStore.isPlaylistVisible, 'playerbar-collapsed': uiStore.playerBarCollapsed }">
             <Playlist />

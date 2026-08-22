@@ -181,7 +181,7 @@ const processImportFiles = async (filePaths: string[]) => {
             }
         } else {
             importStatus.value = 'error';
-            importResultMessage.value = `所有文件解析失败${failedFiles.length > 0 ? `，失败文件：${failedFiles.slice(0, 3).join(', ')}${failedFiles.length > 3 ? '...' : ''}` : ''}`;
+            importResultMessage.value = `所有文件解析失败${failedFiles.length > 0 ? `，失败文件：${failedFiles.slice(0, 3).join(', ')}${failedFiles.length > 3 ? '…' : ''}` : ''}`;
         }
     } catch (error) {
         console.error('处理导入文件失败:', error);
@@ -394,14 +394,14 @@ onMounted(async () => {
             <h1 class="text-xl font-medium">音乐元数据管理</h1>
             <div class="w-[300px] max-md:w-full">
                 <CustomInput :model-value="searchQuery" @update:model-value="(val: any) => searchQuery = (val as string)" type="text"
-                    placeholder="搜索歌曲..." prefix-icon="search" size="medium" />
+                    placeholder="搜索歌曲…" prefix-icon="search" size="medium" aria-label="搜索歌曲" autocomplete="off" name="metadata-search" />
             </div>
         </div>
 
         <div class="flex gap-2.5 mb-4 max-md:flex-wrap max-md:gap-2">
             <CustomButton type="primary" :disabled="isImporting" :loading="isImporting" icon="download"
                 @click="importMusicFiles">
-                {{ isImporting ? '正在导入...' : '导入歌曲' }}
+                {{ isImporting ? '正在导入…' : '导入歌曲' }}
             </CustomButton>
 
             <CustomButton type="secondary" @click="toggleSelectAll">
@@ -409,7 +409,7 @@ onMounted(async () => {
             </CustomButton>
             <CustomButton type="secondary" :disabled="isClearing" :loading="isClearing" icon="trash"
                 @click="showClearWorkspaceDialog">
-                {{ isClearing ? '清除中...' : '清空工作区' }}
+                {{ isClearing ? '清除中…' : '清空工作区' }}
             </CustomButton>
         </div>
 
@@ -421,7 +421,7 @@ onMounted(async () => {
                     importStatus === 'success' ? 'check' : 'exclamation-triangle'" size="small"
                     :color="importStatus === 'success' ? 'accent' : importStatus === 'error' ? 'danger' : 'primary'"
                     :class="importStatus === 'importing' ? 'spin' : ''" />
-                <span>{{ importResultMessage || (importStatus === 'importing' ? '正在导入音乐文件...' : '') }}</span>
+                <span>{{ importResultMessage || (importStatus === 'importing' ? '正在导入音乐文件…' : '') }}</span>
             </div>
             <CustomButton v-if="importStatus !== 'importing'" type="icon-only" size="small" icon="times"
                 @click="importStatus = 'idle'" title="关闭" />
@@ -449,7 +449,7 @@ onMounted(async () => {
                     <div v-if="onlineSearchStatus === 'loading'"
                         class="flex flex-col items-center justify-center py-10 text-content-secondary text-center">
                         <FAIcon name="spinner" size="large" color="primary" class="spin mb-2.5" />
-                        <span>搜索中...</span>
+                        <span>搜索中…</span>
                     </div>
                     <div v-else-if="onlineSearchStatus === 'error'"
                         class="flex flex-col items-center justify-center py-10 text-content-secondary text-center">
@@ -461,9 +461,11 @@ onMounted(async () => {
                         未找到匹配的在线元数据
                     </div>
                     <div v-else class="flex flex-col gap-2.5">
-                        <div v-for="result in onlineSearchResults" :key="String(result.songId ?? result.songName)"
-                            class="p-2.5 rounded-[6px] cursor-pointer transition-all duration-200 border border-transparent hover:bg-surface-overlay"
+                        <button v-for="result in onlineSearchResults" :key="String(result.songId ?? result.songName)"
+                            type="button"
+                            class="block w-full text-left p-2.5 rounded-[6px] cursor-pointer transition-[background-color,border-color] duration-200 border border-transparent hover:bg-surface-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/50"
                             :class="selectedOnlineResult === result ? 'bg-surface-overlay border-accent-green' : ''"
+                            :aria-pressed="selectedOnlineResult === result"
                             @click="selectedOnlineResult = result">
                             <div class="font-medium text-xs mb-1">{{ result.songName }}</div>
                             <div class="text-[10px] text-content-secondary">
@@ -471,11 +473,11 @@ onMounted(async () => {
                                 <span class="mx-1">-</span>
                                 <span>{{ result.album?.albumName }}</span>
                             </div>
-                        </div>
+                        </button>
                         <div class="mt-4 flex justify-center" v-if="selectedOnlineResult">
                             <CustomButton type="primary" :disabled="isLoading" :loading="isLoading"
                                 @click="applyOnlineMetadata(currentSearchingSong, selectedOnlineResult)">
-                                {{ isLoading ? '应用中...' : '应用选中元数据' }}
+                                {{ isLoading ? '应用中…' : '应用选中元数据' }}
                             </CustomButton>
                         </div>
                     </div>

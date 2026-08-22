@@ -20,6 +20,7 @@ const props = withDefaults(defineProps<{
 	circle?: boolean
 	customClass?: string
 	title?: string
+	ariaLabel?: string
 }>(), {
 	type: 'secondary',
 	size: 'medium',
@@ -30,6 +31,7 @@ const props = withDefaults(defineProps<{
 	circle: false,
 	customClass: '',
 	title: '',
+	ariaLabel: '',
 })
 
 const emit = defineEmits<{
@@ -56,7 +58,9 @@ const circleSize: Record<string, string> = { small: 'w-8 h-8', medium: 'w-10 h-1
 
 const buttonClasses = computed(() => {
   const classes = [
-    'inline-flex items-center justify-center gap-2 rounded font-sans font-medium cursor-pointer transition-all duration-200 outline-none relative overflow-hidden whitespace-nowrap select-none',
+    'inline-flex items-center justify-center gap-2 rounded font-sans font-medium cursor-pointer relative overflow-hidden whitespace-nowrap select-none',
+    'focus-visible:ring-2 focus-visible:ring-accent-green/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base focus-visible:outline-none',
+    'transition-[background-color,color,border-color,box-shadow,transform,opacity] duration-200',
     typeStyles[props.type],
     sizeStyles[props.size],
     props.circle ? `${circleSize[props.size]} rounded-full p-0!` : '',
@@ -83,7 +87,7 @@ const handleClick = (event: any) => {
 </script>
 
 <template>
-  <button :class="buttonClasses" :disabled="disabled || loading" :title="title" @click="handleClick">
+  <button :class="buttonClasses" :disabled="disabled || loading" :title="title" :aria-label="ariaLabel || undefined" @click="handleClick">
     <FAIcon v-if="loading" name="spinner" :size="iconSize" color="secondary" class="spin" />
     <FAIcon v-else-if="icon" :name="icon" :size="iconSize" :color="iconColor" />
     <span v-if="$slots.default && type !== 'icon-only'" class="leading-none">

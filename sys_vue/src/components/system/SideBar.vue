@@ -122,12 +122,14 @@ const handlePlatformNav = (view: string) => {
       <span v-if="!isCollapsed">在线音乐</span>
     </div>
 
-    <div
+    <button
       v-for="item in [{ id: 'discover', label: '发现音乐', icon: 'compass', view: 'discover' }]"
       :key="item.id"
+      type="button"
       @click="uiStore.setView(item.view)"
+      :aria-current="uiStore.currentView === item.view ? 'page' : undefined"
       :class="[
-        'flex items-center rounded cursor-pointer whitespace-nowrap overflow-hidden text-sm leading-normal relative transition-[background-color,color] duration-150',
+        'flex items-center w-full rounded cursor-pointer whitespace-nowrap overflow-hidden text-sm leading-normal relative transition-[background-color,color] duration-150',
         isCollapsed ? 'justify-center px-1 py-2.5' : 'px-2 py-2.5',
         uiStore.currentView === item.view ? 'bg-surface-overlay text-content-base' : '',
         'hover:bg-surface-overlay hover:text-content-base'
@@ -138,7 +140,7 @@ const handlePlatformNav = (view: string) => {
         :style="{ marginRight: isCollapsed ? '0' : '16px' }"
       />
       <span v-if="!isCollapsed">{{ item.label }}</span>
-    </div>
+    </button>
 
     <!-- 平台导航区（动态渲染） -->
     <template v-for="platform in visiblePlatforms" :key="platform.id">
@@ -149,12 +151,14 @@ const handlePlatformNav = (view: string) => {
         <span v-if="!isCollapsed">{{ platform.name }}</span>
       </div>
 
-      <div
+      <button
         v-for="navItem in platform.navItems"
         :key="navItem.id"
+        type="button"
         @click="handlePlatformNav(navItem.view)"
+        :aria-current="uiStore.currentView === navItem.view ? 'page' : undefined"
         :class="[
-          'flex items-center rounded cursor-pointer whitespace-nowrap overflow-hidden text-sm leading-normal relative transition-[background-color,color] duration-150',
+          'flex items-center w-full rounded cursor-pointer whitespace-nowrap overflow-hidden text-sm leading-normal relative transition-[background-color,color] duration-150',
           isCollapsed ? 'justify-center px-1 py-2.5' : 'px-2 py-2.5',
           uiStore.currentView === navItem.view ? 'bg-surface-overlay text-content-base' : '',
           'hover:bg-surface-overlay hover:text-content-base'
@@ -165,15 +169,17 @@ const handlePlatformNav = (view: string) => {
           :style="{ marginRight: isCollapsed ? '0' : '16px' }"
         />
         <span v-if="!isCollapsed">{{ navItem.label }}</span>
-      </div>
+      </button>
     </template>
 
     <!-- QQ 音乐歌单列表 -->
     <template v-if="qqmusicStore.userPlaylists.length > 0">
-        <div
+        <button
           v-for="playlist in qqmusicStore.userPlaylists" :key="playlist.id"
+          type="button"
           @click="qqmusicStore.setCurrentPlaylistId(playlist.id); uiStore.setView('qq-playlist-detail')"
-          class="group relative flex items-center cursor-pointer whitespace-nowrap overflow-hidden text-sm leading-normal rounded transition-[background-color,color] duration-150 hover:bg-surface-overlay hover:text-content-base"
+          :aria-current="qqmusicStore.currentPlaylistId === playlist.id ? 'page' : undefined"
+          class="group relative flex items-center w-full cursor-pointer whitespace-nowrap overflow-hidden text-sm leading-normal rounded transition-[background-color,color] duration-150 hover:bg-surface-overlay hover:text-content-base"
           :class="[
             isCollapsed ? 'justify-center px-1 py-2.5' : 'px-2 py-2.5',
             qqmusicStore.currentPlaylistId === playlist.id ? 'bg-surface-overlay text-content-base' : ''
@@ -183,15 +189,15 @@ const handlePlatformNav = (view: string) => {
             :name="playlist.id === qqmusicStore.likedPlaylistId ? 'heart' : 'list'" size="medium" color="primary" :clickable="true"
             :style="{ marginRight: isCollapsed ? '0' : '16px' }"
           />
-          <span v-if="!isCollapsed" class="flex-1 truncate" :title="playlist.title">{{ playlist.title }}</span>
+          <span v-if="!isCollapsed" class="flex-1 truncate text-left" :title="playlist.title">{{ playlist.title }}</span>
           <span v-if="!isCollapsed" class="text-[10px] text-content-tertiary shrink-0 ml-1">{{ playlist.songCount }}首</span>
-        </div>
+        </button>
     </template>
     <div v-else-if="!authStore.isLoggedIn && !isCollapsed" class="text-xs text-content-tertiary pl-2 py-2">
       登录后展示歌单
     </div>
     <div v-else-if="qqmusicStore.playlistsLoading && !isCollapsed" class="text-xs italic text-content-disabled pl-2 py-2">
-      加载中...
+      加载中…
     </div>
 
     <!-- 本地音乐 -->
@@ -203,7 +209,11 @@ const handlePlatformNav = (view: string) => {
     </div>
 
     <div
+      role="button" tabindex="0"
       @click="handleSetLibrary(null)"
+      @keydown.enter.prevent="handleSetLibrary(null)"
+      @keydown.space.prevent="handleSetLibrary(null)"
+      :aria-label="'所有音乐'"
       :class="[
         'flex items-center rounded cursor-pointer whitespace-nowrap overflow-hidden text-sm leading-normal relative transition-[background-color,color] duration-150',
         isCollapsed ? 'justify-center px-1 py-2.5' : 'px-2 py-2.5',
@@ -220,7 +230,11 @@ const handlePlatformNav = (view: string) => {
 
     <div
       v-for="lib in mediaStore.libraries" :key="lib.id"
+      role="button" tabindex="0"
       @click="handleSetLibrary(lib.id)"
+      @keydown.enter.prevent="handleSetLibrary(lib.id)"
+      @keydown.space.prevent="handleSetLibrary(lib.id)"
+      :aria-label="lib.name"
       :class="[
         'flex items-center rounded cursor-pointer whitespace-nowrap overflow-hidden text-sm leading-normal relative transition-[background-color,color] duration-150',
         isCollapsed ? 'justify-center px-1 py-2.5' : 'px-2 py-2.5',
@@ -245,14 +259,18 @@ const handlePlatformNav = (view: string) => {
 
     <template v-if="playlistStore.loading">
       <div class="text-xs text-center italic text-content-disabled py-2">
-        <span v-if="!isCollapsed">加载中...</span>
+        <span v-if="!isCollapsed">加载中…</span>
       </div>
     </template>
 
     <template v-else>
       <div
         v-for="playlist in playlistStore.playlists" :key="playlist.id"
+        role="button" tabindex="0"
         @click="playlistStore.loadPlaylistById(playlist.id); uiStore.setView('playlist')"
+        @keydown.enter.prevent="playlistStore.loadPlaylistById(playlist.id); uiStore.setView('playlist')"
+        @keydown.space.prevent="playlistStore.loadPlaylistById(playlist.id); uiStore.setView('playlist')"
+        :aria-label="playlist.name"
         class="group relative flex items-center cursor-pointer whitespace-nowrap overflow-hidden text-sm leading-normal rounded transition-[background-color,color] duration-150 hover:bg-surface-overlay hover:text-content-base"
         :class="[
           isCollapsed ? 'justify-center px-1 py-2.5' : 'px-2 py-2.5 pr-[30px]',
@@ -283,10 +301,12 @@ const handlePlatformNav = (view: string) => {
         <span v-if="!isCollapsed">开发者</span>
       </div>
 
-      <div
+      <button
+        type="button"
         @click="uiStore.setView('operation-log')"
+        :aria-current="uiStore.currentView === 'operation-log' ? 'page' : undefined"
         :class="[
-          'flex items-center rounded cursor-pointer whitespace-nowrap overflow-hidden text-sm leading-normal relative transition-[background-color,color] duration-150',
+          'flex items-center w-full rounded cursor-pointer whitespace-nowrap overflow-hidden text-sm leading-normal relative transition-[background-color,color] duration-150',
           isCollapsed ? 'justify-center px-1 py-2.5' : 'px-2 py-2.5',
           uiStore.currentView === 'operation-log' ? 'bg-surface-overlay text-content-base' : '',
           'hover:bg-surface-overlay hover:text-content-base'
@@ -297,7 +317,7 @@ const handlePlatformNav = (view: string) => {
           :style="{ marginRight: isCollapsed ? '0' : '16px' }"
         />
         <span v-if="!isCollapsed">开发者日志</span>
-      </div>
+      </button>
     </template>
 
     <div class="flex-grow min-h-5"></div>

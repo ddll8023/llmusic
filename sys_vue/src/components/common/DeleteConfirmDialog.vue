@@ -2,10 +2,11 @@
 	<Transition name="modal-overlay">
 		<div v-if="show"
 			class="fixed inset-0 bg-overlay-dark flex items-center justify-center z-[100]"
-			@click="!loading && handleCancel()">
+			@click="!loading && handleCancel()"
+			@keydown.esc="!loading && handleCancel()">
 			<Transition name="modal-content">
 				<div class="bg-surface-elevated rounded-lg shadow-custom-hover w-[480px] max-w-[90vw]"
-					@click.stop>
+					role="dialog" aria-modal="true" aria-label="确认删除" @click.stop>
 					<div class="flex items-center justify-between p-4 border-b border-line-base">
 						<h3 class="text-lg font-semibold text-content-base">确认删除</h3>
 						<CustomButton type="icon-only" icon="times" iconSize="medium" :disabled="loading" @click="handleCancel" title="关闭" />

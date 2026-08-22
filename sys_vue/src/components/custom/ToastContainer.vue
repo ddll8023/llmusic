@@ -30,9 +30,9 @@ const iconColorMap: Record<ToastType, string> = {
 <template>
 	<Teleport to="body">
 		<!-- 右上角堆叠，避开 32px TitleBar -->
-		<div class="fixed top-[44px] right-4 z-[9999] flex flex-col items-end gap-2 pointer-events-none">
+		<div class="fixed top-[44px] right-4 z-[9999] flex flex-col items-end gap-2 pointer-events-none" aria-live="polite">
 			<TransitionGroup name="toast">
-				<div v-for="toast in notificationStore.toasts" :key="toast.id"
+				<div v-for="toast in notificationStore.toasts" :key="toast.id" role="status"
 					class="pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 max-w-[360px] rounded-[10px] cursor-pointer
 					       bg-surface-elevated/90 backdrop-blur-md border border-line-base shadow-lg"
 					@click="notificationStore.remove(toast.id)">
@@ -40,6 +40,11 @@ const iconColorMap: Record<ToastType, string> = {
 						<FAIcon :name="iconMap[toast.type]" size="small" color="current" />
 					</span>
 					<span class="text-xs text-content-base leading-relaxed break-all">{{ toast.message }}</span>
+					<button type="button" aria-label="关闭通知"
+						class="shrink-0 text-content-disabled hover:text-content-base transition-colors duration-150"
+						@click.stop="notificationStore.remove(toast.id)">
+						<FAIcon name="times" size="small" color="disabled" />
+					</button>
 				</div>
 			</TransitionGroup>
 		</div>

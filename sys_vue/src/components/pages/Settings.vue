@@ -45,7 +45,7 @@ let removeUpdateStatusListener: (() => void) | null = null;
 
 const updateStatusMessage = computed(() => {
   switch (updateStatus.value.status) {
-    case 'checking': return '正在检查更新...';
+    case 'checking': return '正在检查更新…';
     case 'not-available': return '当前已是最新版本';
     case 'available': return `发现新版本 v${updateStatus.value.version || ''}`;
     case 'downloading': return `正在下载更新（${updateStatus.value.progress || 0}%）`;
@@ -239,7 +239,7 @@ function togglePlatformVisibility(platformId: string) {
       <h3 class="text-sm text-content-secondary mb-4 border-b border-line-base pb-2 font-medium max-md:text-[13px]">音乐库管理</h3>
       <div class="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-5 mt-4 max-md:grid-cols-1 max-md:gap-4">
         <!-- 循环显示已有的音乐库 -->
-        <div v-for="lib in mediaStore.libraries" :key="lib.id" class="group bg-surface-overlay rounded-lg p-4 flex flex-col justify-between border border-transparent transition-all duration-200 min-h-[160px] fade-in max-md:min-h-[140px] max-md:p-3 hover:border-overlay-light hover:-translate-y-0.5 hover:shadow-lg">
+        <div v-for="lib in mediaStore.libraries" :key="lib.id" class="group bg-surface-overlay rounded-lg p-4 flex flex-col justify-between border border-transparent transition-[background-color,border-color,transform,box-shadow] duration-200 min-h-[160px] fade-in max-md:min-h-[140px] max-md:p-3 hover:border-overlay-light hover:-translate-y-0.5 hover:shadow-lg">
           <div class="flex flex-col flex-1">
             <div class="text-content-secondary mb-3 max-md:mb-2">
               <FAIcon name="folder" size="xl" color="secondary" />
@@ -263,10 +263,12 @@ function togglePlatformVisibility(platformId: string) {
         </div>
 
         <!-- 添加新库的卡片 -->
-        <div class="rounded-lg p-4 flex flex-col justify-between transition-all duration-200 min-h-[160px] fade-in max-md:min-h-[140px] max-md:p-3 border-2 border-dashed border-overlay-light bg-transparent items-center justify-center cursor-pointer text-content-secondary gap-3 hover:bg-surface-overlay hover:border-accent-green hover:text-content-base hover:-translate-y-0.5" @click="handleAddLibrary">
+        <button type="button"
+          class="rounded-lg p-4 flex flex-col justify-between transition-[background-color,border-color,transform,box-shadow] duration-200 min-h-[160px] fade-in max-md:min-h-[140px] max-md:p-3 border-2 border-dashed border-overlay-light bg-transparent items-center justify-center cursor-pointer text-content-secondary gap-3 hover:bg-surface-overlay hover:border-accent-green hover:text-content-base hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60"
+          @click="handleAddLibrary">
           <FAIcon name="plus" size="xl" color="secondary" />
           <span>添加新库</span>
-        </div>
+        </button>
       </div>
     </div>
 
@@ -293,7 +295,7 @@ function togglePlatformVisibility(platformId: string) {
       <div class="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-5 mt-4 max-md:grid-cols-1 max-md:gap-4">
         <div
           v-for="platform in musicPlatforms" :key="platform.id"
-          class="bg-surface-overlay rounded-lg p-4 flex flex-col border border-transparent transition-all duration-200 min-h-[140px] max-md:min-h-[110px] max-md:p-3 hover:border-overlay-light hover:-translate-y-0.5"
+          class="bg-surface-overlay rounded-lg p-4 flex flex-col border border-transparent transition-[background-color,border-color,transform,box-shadow] duration-200 min-h-[140px] max-md:min-h-[110px] max-md:p-3 hover:border-overlay-light hover:-translate-y-0.5"
         >
           <!-- 头部：平台图标 + 名称 + Toggle -->
           <div class="flex items-start justify-between mb-3">
@@ -306,7 +308,10 @@ function togglePlatformVisibility(platformId: string) {
             </div>
             <button
               @click="togglePlatformVisibility(platform.id)"
-              class="relative w-10 h-5 rounded-full transition-colors duration-200 focus:outline-none shrink-0"
+              role="switch"
+              :aria-checked="getPlatformVisibility(platform.id)"
+              :aria-label="`${platform.name} 平台显示`"
+              class="relative w-10 h-5 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 shrink-0"
               :class="getPlatformVisibility(platform.id) ? 'bg-accent-green' : 'bg-surface-overlay border border-line-base'"
             >
               <span
@@ -373,7 +378,7 @@ function togglePlatformVisibility(platformId: string) {
           <span class="text-xs text-content-base">当前版本 v{{ updateStatus.currentVersion || '...' }}</span>
           <div class="text-[10px] text-content-secondary mt-1 leading-normal">{{ updateStatusMessage }}</div>
           <div v-if="updateStatus.status === 'downloading'" class="w-56 max-w-full h-1.5 rounded-full bg-surface-overlay mt-2 overflow-hidden">
-            <div class="h-full rounded-full bg-accent-green transition-all duration-300" :style="{ width: `${updateStatus.progress || 0}%` }" />
+            <div class="h-full rounded-full bg-accent-green transition-[width] duration-300" :style="{ width: `${updateStatus.progress || 0}%` }" />
           </div>
         </div>
         <div class="flex gap-2 shrink-0">
@@ -401,7 +406,7 @@ function togglePlatformVisibility(platformId: string) {
             :disabled="updateStatus.status === 'downloading'"
             @click="handleCheckForUpdates"
           >
-            {{ updateStatus.status === 'downloading' ? '下载中...' : '检查更新' }}
+            {{ updateStatus.status === 'downloading' ? '下载中…' : '检查更新' }}
           </CustomButton>
         </div>
       </div>
@@ -514,10 +519,11 @@ function togglePlatformVisibility(platformId: string) {
       </div>
       <div v-else-if="authStore.qrStatus === 'loading'" class="text-center py-8">
         <FAIcon name="spinner" size="xl" color="secondary" class="animate-spin" />
-        <p class="mt-4 text-content-secondary text-xs leading-relaxed">正在获取二维码...</p>
+        <p class="mt-4 text-content-secondary text-xs leading-relaxed">正在获取二维码…</p>
       </div>
       <div v-else class="text-center py-4">
-        <img :src="'data:image/png;base64,' + authStore.qrCodeBase64" class="w-[200px] h-[200px] rounded border border-line-base bg-white inline-block" />
+        <img :src="'data:image/png;base64,' + authStore.qrCodeBase64" alt="登录二维码"
+          class="w-[200px] h-[200px] rounded border border-line-base bg-white inline-block" width="200" height="200" />
         <p class="mt-5 text-xs text-content-secondary">
           <span v-if="authStore.qrStatus === 'waiting'">请使用{{ authStore.loginType === 'qq' ? 'QQ' : '微信' }}扫描二维码</span>
           <span v-else-if="authStore.qrStatus === 'scanned'" class="text-accent-green">扫描成功，请在手机上确认</span>

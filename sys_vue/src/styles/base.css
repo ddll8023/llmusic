@@ -246,6 +246,13 @@
 
 /* ========== 4. 悬停效果工具类 ========== */
 
+  /* 全局键盘焦点可见性（组件如使用 outline-none 需自行提供 focus-visible 指示） */
+  :focus-visible {
+    outline: 2px solid var(--color-accent-green);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
 .hover-lift {
   transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
               box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);

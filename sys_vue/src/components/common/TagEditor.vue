@@ -1,10 +1,12 @@
 <template>
   <Transition name="modal-overlay">
     <div v-if="showTagEditor"
-      class="fixed inset-0 bg-overlay-dark flex items-center justify-center z-[250]" @click.self="closeEditor">
+      class="fixed inset-0 bg-overlay-dark flex items-center justify-center z-[250]" @click.self="closeEditor"
+      @keydown.esc="closeEditor">
       <Transition name="modal-content">
         <div class="bg-surface-elevated rounded-2xl border border-line-base w-[90%] max-w-[600px] max-h-[90vh] overflow-hidden
-                    shadow-custom flex flex-col font-sans">
+                    shadow-custom flex flex-col font-sans"
+          role="dialog" aria-modal="true" aria-label="编辑歌曲标签">
           <div class="flex items-center justify-between px-5 py-5 border-b border-line-base bg-surface-base">
             <h3 class="m-0 text-lg font-bold text-content-base">编辑歌曲标签</h3>
             <CustomButton type="icon-only" icon="times" size="small" :circle="true" title="关闭" @click="closeEditor" />
@@ -12,7 +14,7 @@
 
           <div class="flex-1 overflow-y-auto p-5 [&::-webkit-scrollbar]:w-[6px] [&::-webkit-scrollbar-track]:bg-surface-overlay [&::-webkit-scrollbar-track]:rounded
                        [&::-webkit-scrollbar-thumb]:bg-overlay-light [&::-webkit-scrollbar-thumb]:rounded [&::-webkit-scrollbar-thumb:hover]:bg-overlay-medium">
-            <div class="mb-5 p-3 bg-surface-overlay rounded-xl border border-line-base transition-all duration-200 hover:bg-line-light">
+            <div class="mb-5 p-3 bg-surface-overlay rounded-xl border border-line-base transition-[background-color,border-color] duration-200 hover:bg-line-light">
               <div class="font-medium text-content-base text-sm mb-1 truncate leading-normal">{{ currentSong?.title || '未知歌曲' }}</div>
               <div class="text-2xs text-content-secondary font-mono break-all leading-relaxed">{{ currentSong?.filePath || '' }}</div>
             </div>
@@ -47,7 +49,7 @@
                 </div>
               </div>
 
-              <div class="mt-5 p-4 bg-surface-overlay rounded-xl border border-line-base transition-all duration-200 hover:bg-line-light">
+              <div class="mt-5 p-4 bg-surface-overlay rounded-xl border border-line-base transition-[background-color,border-color] duration-200 hover:bg-line-light">
                 <h4 class="m-0 mb-3 text-xs font-bold text-content-base leading-normal">技术信息</h4>
                 <div class="grid grid-cols-2 gap-2 max-md:grid-cols-1">
                   <div class="flex justify-between items-center py-1">

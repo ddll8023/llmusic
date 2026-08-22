@@ -22,8 +22,10 @@ const emit = defineEmits<{
 	<transition name="fade">
 		<div v-if="progress.active || progress.completed > 0"
 			class="fixed inset-0 bg-overlay-dark flex items-center justify-center z-[300]"
-			@click.self="emit('close')">
-			<div class="bg-surface-elevated border border-line-base rounded-lg p-5 w-[440px] max-h-[70vh] flex flex-col shadow-[0_10px_25px_rgba(0,0,0,0.5)]">
+			@click.self="emit('close')"
+			@keydown.esc="emit('close')">
+			<div class="bg-surface-elevated border border-line-base rounded-lg p-5 w-[440px] max-h-[70vh] flex flex-col shadow-[0_10px_25px_rgba(0,0,0,0.5)]"
+				role="dialog" aria-modal="true" aria-label="批量下载进度">
 				<h3 class="text-base font-medium text-content-base mb-3 flex items-center gap-2">
 					<FAIcon name="download" size="small" color="primary" />
 					批量下载
@@ -36,7 +38,7 @@ const emit = defineEmits<{
 						<span>成功 {{ progress.succeeded }} / 失败 {{ progress.failed }}</span>
 					</div>
 					<div class="w-full h-2 bg-surface-overlay rounded-full overflow-hidden">
-						<div class="h-full rounded-full bg-accent-green transition-all duration-300"
+						<div class="h-full rounded-full bg-accent-green transition-[width] duration-300"
 							:class="{ 'animate-pulse': progress.active }"
 							:style="{ width: progress.total > 0 ? (progress.completed / progress.total) * 100 + '%' : '0%' }">
 						</div>

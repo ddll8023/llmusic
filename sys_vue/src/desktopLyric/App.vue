@@ -552,6 +552,8 @@ watch(showSettings, () => {
 	color: #fff;
 	text-align: center;
 	cursor: default;
+	user-select: none;
+	-webkit-user-select: none;
 	transition: opacity 0.25s ease;
 }
 

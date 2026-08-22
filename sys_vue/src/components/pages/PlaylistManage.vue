@@ -30,13 +30,16 @@ async function handleSavePlaylist() {
 <template>
     <div v-if="playlistStore.showPlaylistDialog"
         class="fixed inset-0 bg-overlay-dark flex items-center justify-center z-[100]"
-        @click.self="playlistStore.closePlaylistDialog()">
+        @click.self="playlistStore.closePlaylistDialog()"
+        @keydown.esc="playlistStore.closePlaylistDialog()">
         <div class="bg-surface-overlay rounded w-[400px] max-w-[90%] shadow-custom-hover border border-surface-overlay overflow-hidden
                     max-sm:w-[320px] max-sm:max-w-[95%]"
+            role="dialog" aria-modal="true" aria-label="歌单"
             @click.stop>
             <div class="flex justify-between items-center p-4 px-5 bg-surface-elevated border-b border-surface-overlay max-sm:p-3 max-sm:px-4">
                 <h3 class="m-0 text-lg font-medium text-content-base max-sm:text-base">{{ dialogTitle }}</h3>
-                <CustomButton type="icon-only" icon="times" size="medium" @click="playlistStore.closePlaylistDialog()" />
+                <CustomButton type="icon-only" icon="times" size="medium" title="关闭" aria-label="关闭"
+                    @click="playlistStore.closePlaylistDialog()" />
             </div>
 
             <div class="p-5 max-sm:p-4">
@@ -55,7 +58,8 @@ async function handleSavePlaylist() {
                 <form @submit.prevent="handleSavePlaylist" class="flex flex-col gap-4">
                     <div class="flex flex-col gap-1.5">
                         <label for="playlist-name" class="text-xs font-medium text-content-base">歌单名称</label>
-                        <CustomInput type="text" v-model="playlistStore.editingPlaylist.name" placeholder="请输入歌单名称" label="歌单名称" />
+                        <CustomInput type="text" v-model="playlistStore.editingPlaylist.name" placeholder="请输入歌单名称"
+                            id="playlist-name" name="playlist-name" autocomplete="off" />
                     </div>
 
                     <div class="flex flex-col gap-1.5">
@@ -69,7 +73,7 @@ async function handleSavePlaylist() {
                     <div class="flex justify-end gap-3 mt-2">
                         <CustomButton type="secondary" @click="playlistStore.closePlaylistDialog()">取消</CustomButton>
                         <CustomButton type="primary" :disabled="playlistStore.loading" @click="playlistStore.savePlaylist()">
-                            <span v-if="playlistStore.loading">保存中...</span>
+                            <span v-if="playlistStore.loading">保存中…</span>
                             <span v-else>保存</span>
                         </CustomButton>
                     </div>

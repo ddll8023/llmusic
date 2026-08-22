@@ -156,7 +156,7 @@ const headerActions = computed(() => [
   },
   {
     key: 'refresh',
-    label: qqmusicStore.isRefreshing ? '刷新中...' : '刷新',
+    label: qqmusicStore.isRefreshing ? '刷新中…' : '刷新',
     icon: 'refresh',
     type: 'secondary' as const,
     disabled: qqmusicStore.isRefreshing,
@@ -189,7 +189,7 @@ function handleActionClick(key: string) {
     <!-- 首次加载 -->
     <LoadingSpinner
       v-if="qqmusicStore.currentPlaylistLoading && qqmusicStore.currentPlaylistSongs.length === 0"
-      text="加载中..."
+      text="加载中…"
     />
 
     <!-- 错误状态 -->

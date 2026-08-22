@@ -464,15 +464,15 @@ onMounted(() => {
       <div class="ribbon-glass-overlay"></div>
 
       <!-- 封面（始终存在，过渡尺寸/圆角） -->
-      <div class="n-cover" @click="showLyrics" title="点击查看歌词">
+      <button type="button" class="n-cover" @click="showLyrics" title="点击查看歌词" aria-label="查看歌词">
         <img :src="coverImage || defaultCoverImage"
           :class="['rcover-img', isLoadingCover ? 'animate-pulse' : '']"
-          alt="cover" @error="onCoverImageError" />
+          alt="专辑封面" @error="onCoverImageError" />
         <!-- 播放中迷你均衡器 -->
         <div class="n-eq" v-if="playerStore.playing && hasValidSong" aria-hidden="true">
           <span v-for="n in 3" :key="n"></span>
         </div>
-      </div>
+      </button>
 
       <!-- 歌曲信息（始终存在，过渡宽度） -->
       <div class="n-track" :title="displaySongTitle + ' - ' + displaySongArtist">
@@ -502,11 +502,18 @@ onMounted(() => {
         <span class="rdivider"></span>
 
         <div class="rprog">
-          <span class="rprog-time">{{ formatTime(playerStore.currentTime) }}</span>
-          <div ref="timelineRef" class="rprog-track" @click="setPlayTime">
+          <span class="rprog-time" aria-hidden="true">{{ formatTime(playerStore.currentTime) }}</span>
+          <div ref="timelineRef" class="rprog-track" role="slider" tabindex="0"
+            aria-label="播放进度" aria-valuemin="0" :aria-valuemax="Math.round(playerStore.duration)"
+            :aria-valuenow="Math.round(playerStore.currentTime)"
+            @click="setPlayTime"
+            @keydown.left.prevent="playerStore.seek(Math.max(0, playerStore.currentTime - 5))"
+            @keydown.right.prevent="playerStore.seek(Math.min(playerStore.duration, playerStore.currentTime + 5))"
+            @keydown.home.prevent="playerStore.seek(0)"
+            @keydown.end.prevent="playerStore.seek(playerStore.duration)">
             <div class="rprog-fill" :style="{ width: progressPercentage }"></div>
           </div>
-          <span class="rprog-time">{{ displayDuration }}</span>
+          <span class="rprog-time" aria-hidden="true">{{ displayDuration }}</span>
         </div>
 
         <span class="rdivider"></span>
@@ -526,7 +533,10 @@ onMounted(() => {
             ref="volumeTriggerRef"
             @mouseenter="showVolumePopup"
             @mouseleave="hideVolumePopup">
-            <span class="rvol-icon" @click="toggleMute"><i :class="['fa', 'fa-fw', playerStore.muted || playerStore.volume === 0 ? 'fa-volume-off' : playerStore.volume < 0.5 ? 'fa-volume-down' : 'fa-volume-up']"></i></span>
+            <button type="button" class="rvol-icon"
+              :aria-label="playerStore.muted || playerStore.volume === 0 ? '取消静音' : '静音'"
+              :title="playerStore.muted || playerStore.volume === 0 ? '取消静音' : '静音'"
+              @click="toggleMute"><i :class="['fa', 'fa-fw', playerStore.muted || playerStore.volume === 0 ? 'fa-volume-off' : playerStore.volume < 0.5 ? 'fa-volume-down' : 'fa-volume-up']"></i></button>
           </div>
         </div>
       </div>
@@ -550,7 +560,14 @@ onMounted(() => {
       :style="{ top: volumePopupPos.top + 'px', left: volumePopupPos.left + 'px' }"
       @mouseenter="showVolumePopup"
       @mouseleave="hideVolumePopup">
-      <span ref="volumeRef" class="rvol-bar" @mousedown="startVolumeChange">
+      <span ref="volumeRef" class="rvol-bar" role="slider" tabindex="0"
+        aria-label="音量" aria-valuemin="0" aria-valuemax="100"
+        :aria-valuenow="Math.round(playerStore.volume * 100)"
+        @mousedown="startVolumeChange"
+        @keydown.up.prevent="playerStore.setVolume(Math.min(1, playerStore.volume + 0.05))"
+        @keydown.down.prevent="playerStore.setVolume(Math.max(0, playerStore.volume - 0.05))"
+        @keydown.home.prevent="playerStore.setVolume(0)"
+        @keydown.end.prevent="playerStore.setVolume(1)">
         <span class="rvol-fill" :style="{ height: volumePercentage }"></span>
         <span class="rvol-thumb" :style="{ top: (100 - playerStore.volume * 100) + '%' }"></span>
       </span>
@@ -821,7 +838,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   font-size: 14px;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
   flex-shrink: 0;
 }
 .rbtn:hover {
@@ -881,7 +898,7 @@ onMounted(() => {
   justify-content: center;
   font-size: 10px;
   margin-right: 10px;
-  transition: all 0.25s ease, margin-right 0.35s cubic-bezier(.16,1,.3,1);
+  transition: color 0.25s ease, background-color 0.25s ease, margin-right 0.35s cubic-bezier(.16,1,.3,1);
 }
 .n-toggle:hover {
   color: var(--color-content-base);

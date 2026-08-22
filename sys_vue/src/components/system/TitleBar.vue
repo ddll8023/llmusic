@@ -47,11 +47,12 @@ const uiStore = useUiStore();
           customClass="title-bar__button"
           @click="uiStore.showSidebar()" title="显示侧边栏" />
         <CustomButton type="icon-only" size="small" icon="minus" icon-size="small"
-          customClass="title-bar__button" @click="minimizeWindow" />
+          customClass="title-bar__button" @click="minimizeWindow" title="最小化" aria-label="最小化" />
         <CustomButton type="icon-only" size="small" :icon="isMaximized ? 'window-restore' : 'square-o'"
-          icon-size="small" customClass="title-bar__button" @click="maximizeRestoreWindow" />
+          icon-size="small" customClass="title-bar__button" @click="maximizeRestoreWindow"
+          :title="isMaximized ? '还原' : '最大化'" :aria-label="isMaximized ? '还原' : '最大化'" />
         <CustomButton type="icon-only" size="small" icon="times" icon-size="small"
-          customClass="hover:!bg-accent-danger hover:!text-content-base" @click="closeWindow" />
+          customClass="hover:!bg-accent-danger hover:!text-content-base" @click="closeWindow" title="关闭" aria-label="关闭" />
       </div>
     </div>
   </div>
