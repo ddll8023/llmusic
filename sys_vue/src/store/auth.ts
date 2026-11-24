@@ -123,6 +123,9 @@ export const useAuthStore = defineStore('auth', () => {
 		const qqmusicStore = useQqmusicStore()
 		qqmusicStore.clearAllCache(userKey)
 
+		const { clearOnlineSongUrlCache } = await import('@/composables/useOnlineSongUrl')
+		clearOnlineSongUrlCache()
+
 		const { usePlayerStore } = await import('./player')
 		const playerStore = usePlayerStore()
 		playerStore.stop()

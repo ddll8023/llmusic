@@ -1,18 +1,17 @@
 import { defineStore } from 'pinia'
 import { ref, nextTick } from 'vue'
-import { searchSongs, searchByKeyword, getAlbumImages, getSongUrls } from '@/api/qqmusic'
+import { searchSongs, searchByKeyword, getAlbumImages } from '@/api/qqmusic'
 import { useDownloadManager } from '@/composables/useDownloadManager'
 import type { OnlineSong, SongItem } from '@/types'
 
 type SearchMode = 'link' | 'keyword'
-type SearchStep = '' | 'searching' | 'covers' | 'urls' | 'done'
+type SearchStep = '' | 'searching' | 'covers' | 'done'
 
 /** 搜索缓存条目 */
 interface SearchCacheEntry {
   songs: OnlineSong[]
   total: number
   coversLoaded: boolean
-  urlsLoaded: boolean
 }
 
 export const useDiscoverStore = defineStore('discover', () => {
@@ -70,14 +69,10 @@ export const useDiscoverStore = defineStore('discover', () => {
 		  total.value = cached.total
 		  loading.value = false
 
-		  // 异步补全封面/URL
+		  // 异步补全封面；播放链接在点播时按需获取
 		  if (!cached.coversLoaded) {
 		    searchStep.value = 'covers'
 		    await loadCoversForSongs(cached.songs, cacheKey)
-		  }
-		  if (!cached.urlsLoaded) {
-		    searchStep.value = 'urls'
-		    await loadUrlsForSongs(cached.songs, cacheKey)
 		  }
 		  searchStep.value = 'done'
 		  return
@@ -119,16 +114,14 @@ export const useDiscoverStore = defineStore('discover', () => {
 			  songs: songs.map(s => ({ ...s, album: typeof s.album === 'object' && s.album ? { ...s.album } : s.album })),
 			  total: totalCount,
 			  coversLoaded: false,
-			  urlsLoaded: false,
 			}
 			searchCache.value.set(cacheKey, cacheEntry)
 
 			// 先展示基础结果（骨架屏替换为真实数据）
 			searchResults.value = songs
 
-			// 异步加载封面 + URL（不阻塞渲染）
+			// 异步加载封面（不阻塞渲染）；播放链接点播时获取
 			loadCoversForSongs(songs, cacheKey)
-			loadUrlsForSongs(songs, cacheKey)
 
 			searchStep.value = 'done'
 		} catch (e) {
@@ -159,26 +152,6 @@ export const useDiscoverStore = defineStore('discover', () => {
 	  }
 	}
 
-	// ── 异步加载播放 URL ──
-	async function loadUrlsForSongs(songs: OnlineSong[], cacheKey: string) {
-	  const songMids = songs.map((s) => s.songMid).filter(Boolean)
-	  if (songMids.length === 0) return
-	  try {
-	    const urlRes = await getSongUrls(requestId.value, songMids)
-	    const urlList = urlRes.data.result || []
-	    songs.forEach((song, idx) => {
-	      if (urlList[idx]) {
-	        song.songUrl = { url: urlList[idx].url, urlType: urlList[idx].urlType || 'mp3' }
-	      }
-	    })
-	    // 更新缓存标记
-	    const entry = searchCache.value.get(cacheKey)
-	    if (entry) entry.urlsLoaded = true
-	  } catch {
-	    // 下载链接获取失败不阻塞
-	  }
-	}
-
 	function setPage(n: number) {
 		page.value = n
 		handleSearch()
@@ -197,8 +170,6 @@ export const useDiscoverStore = defineStore('discover', () => {
 			songName: song.songName || '',
 			singer: song.singer || '',
 			coverUrl: album?.albumCoverUrl || '',
-			url: song.songUrl?.url || '',
-			urlType: song.songUrl?.urlType || 'mp3',
 		}
 	}
 

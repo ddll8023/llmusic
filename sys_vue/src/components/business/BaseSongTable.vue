@@ -3,7 +3,7 @@
  * BaseSongTable
  * 统一歌曲表格组件，全模式基于 RecycleScroller 虚拟滚动渲染：
  * - local:  本地歌曲布局（IPC 封面队列加载、排序、右键菜单、操作列、滚动定位）
- * - online: 在线歌曲 Grid 布局（远程封面、格式列、下载操作列、骨架屏）
+ * - online: 在线歌曲 Grid 布局（远程封面、下载操作列、骨架屏）
  * 差异能力全部通过 props 开关配置（复选框选择、受控选择、操作列类型等）
  * 依赖组件：FAIcon, CustomButton, CustomCheckbox, LoadingSpinner, ContextMenu
  */
@@ -77,8 +77,6 @@ interface BaseSongTableProps {
   selectedSongIds?: string[] | null
   /** 显示封面列 */
   showCover?: boolean
-  /** 显示格式列（online 模式） */
-  showFormat?: boolean
   /** 显示操作列（online 模式：播放/下载按钮） */
   showAction?: boolean
   /** online 操作列统一样式（无"官方"标题） */
@@ -113,7 +111,6 @@ const props = withDefaults(defineProps<BaseSongTableProps>(), {
   showCheckbox: false,
   selectedSongIds: null,
   showCover: true,
-  showFormat: false,
   showAction: false,
   unifyActions: false,
   officialDisabled: false,
@@ -340,7 +337,6 @@ function onlineRowClasses(row: TableRow): string[] {
 // ── 行交互 ──
 function handlePlaySong(song: SongItem): void {
   if (props.mode === 'online') {
-    if (!song.songUrl?.url) return
     emit('play', song)
   } else {
     emit('play-song', {
@@ -353,7 +349,6 @@ function handlePlaySong(song: SongItem): void {
 
 function handleRowClick(song: SongItem): void {
   if (props.mode !== 'online') return
-  if (!song.songUrl?.url) return
   emit('click-song', song)
 }
 
@@ -490,9 +485,6 @@ const headers = computed<TableHeader[]>(() => {
     h.push({ key: 'artist', label: '歌手', width: '1.5fr' })
     h.push({ key: 'album', label: '专辑', width: '1.5fr' })
     h.push({ key: 'duration', label: '时长', width: '50px' })
-    if (props.showFormat) {
-      h.push({ key: 'format', label: '格式', width: '50px' })
-    }
     if (props.showAction) {
       h.push({ key: 'action', label: props.unifyActions ? '' : '官方', width: '72px' })
     }
@@ -617,7 +609,6 @@ defineExpose({
             <div class="h-4 bg-surface-overlay rounded w-2/3"></div>
             <div class="h-4 bg-surface-overlay rounded w-1/2"></div>
             <div class="h-4 bg-surface-overlay rounded w-10"></div>
-            <div v-if="showFormat" class="h-4 bg-surface-overlay rounded w-8"></div>
             <div v-if="showAction" class="flex justify-center gap-1">
               <div class="w-[26px] h-[26px] rounded bg-surface-overlay"></div>
               <div class="w-[26px] h-[26px] rounded bg-surface-overlay"></div>
@@ -772,22 +763,12 @@ defineExpose({
             <!-- 时长 -->
             <div class="text-sm text-content-tertiary">{{ getDuration(row.song) }}</div>
 
-            <!-- 格式 -->
-            <div v-if="showFormat" class="text-sm">
-              <span v-if="row.song.songUrl?.urlType"
-                class="px-1.5 py-0.5 text-xs rounded bg-surface-overlay text-content-secondary uppercase">
-                {{ row.song.songUrl.urlType }}
-              </span>
-              <span v-else class="text-content-disabled">-</span>
-            </div>
-
             <!-- 操作列：播放 / 下载 -->
             <div v-if="showAction" class="flex items-center justify-center gap-1" @click.stop>
               <button
                 class="w-[26px] h-[26px] inline-flex items-center justify-center cursor-pointer select-none disabled:opacity-30 disabled:cursor-not-allowed hover:brightness-125 transition-[filter,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/40"
                 style="color:#4caf50"
-                :disabled="!row.song.songUrl?.url"
-                :title="row.song.songUrl?.url ? (unifyActions ? '播放' : '试听') : (unifyActions ? '无可用的播放链接' : '登录后可试听')"
+                :title="unifyActions ? '播放' : '试听'"
                 :aria-label="unifyActions ? '播放' : '试听'"
                 @click="handlePlaySong(row.song)">
                 <FAIcon name="play" size="small" color="current" />
@@ -795,7 +776,7 @@ defineExpose({
               <button
                 class="w-[26px] h-[26px] inline-flex items-center justify-center cursor-pointer select-none disabled:opacity-30 disabled:cursor-not-allowed hover:brightness-125 transition-[filter,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/40"
                 style="color:#4caf50"
-                :disabled="!row.song.songUrl?.url || officialDisabled || isDownloading(row.rid)"
+                :disabled="officialDisabled || isDownloading(row.rid)"
                 title="下载" aria-label="下载"
                 @click="emit('download', row.song)">
                 <FAIcon :name="isDownloading(row.rid) ? 'spinner' : 'download'" size="small" color="current" />

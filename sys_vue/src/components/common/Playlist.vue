@@ -3,12 +3,14 @@ import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { usePlayerStore } from '../../store/player'
 import type { OnlineSongInfo } from '../../store/player'
 import { useUiStore } from '../../store/ui'
+import { useNotificationStore } from '../../store/notification'
 import FAIcon from './FAIcon.vue'
 import CustomButton from '../custom/CustomButton.vue'
 import type { Song } from '@/types'
 
 const playerStore = usePlayerStore()
 const uiStore = useUiStore()
+const notification = useNotificationStore()
 const songListRef = ref<HTMLElement | null>(null)
 
 const songs = ref<Song[]>([])
@@ -73,12 +75,15 @@ async function fetchSongsDetails(ids: string[]) {
 	}
 }
 
-function playDisplaySong(item: DisplaySong) {
+async function playDisplaySong(item: DisplaySong) {
 	if (item.isOnline && item.onlineInfo) {
-		playerStore.playOnlineSong(item.onlineInfo, {
+		const played = await playerStore.playOnlineSong(item.onlineInfo, {
 			queue: playerStore.onlinePlayQueue,
 			startIndex: item.onlineIndex,
 		})
+		if (!played) {
+			notification.warning(playerStore.playbackError || '该歌曲暂无播放权限')
+		}
 	} else if (item.localSong) {
 		playerStore.playSong(item.localSong)
 	}

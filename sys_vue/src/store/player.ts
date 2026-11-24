@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import type { LyricLine, Song } from '@/types'
 import { audioEngine, localSongUrl } from '@/core/audio/engine'
+import { getCachedOnlineSongUrl, resolveOnlineSongUrl } from '@/composables/useOnlineSongUrl'
 import { useMediaStore } from './media'
 import { useLyricsStore } from './lyrics'
 
@@ -17,8 +18,9 @@ export interface OnlineSongInfo {
 	songName: string
 	singer: string
 	coverUrl: string
-	url: string
-	urlType: string
+	/** 播放链接按需获取，队列项在播放前可能为空 */
+	url?: string
+	urlType?: string
 }
 
 function shuffleArray<T>(arr: T[]): T[] {
@@ -268,9 +270,9 @@ export const usePlayerStore = defineStore('player', {
 			this.syncNowPlayingPosition()
 		},
 
-		playNext(auto = false) {
+		async playNext(auto = false) {
 			if (this.isOnlineSong) {
-				this._playNextOnline(auto)
+				await this._playNextOnline(auto)
 				return
 			}
 			if (this.playlist.length === 0) return
@@ -314,7 +316,7 @@ export const usePlayerStore = defineStore('player', {
 			}
 		},
 
-		_playNextOnline(auto = false) {
+		async _playNextOnline(auto = false) {
 			if (this.onlinePlayQueue.length === 0) return
 
 			if (this.playMode === PlayMode.REPEAT_ONE && auto) {
@@ -351,10 +353,12 @@ export const usePlayerStore = defineStore('player', {
 			for (let attempts = 0; attempts < length; attempts++) {
 				const next = this.onlinePlayQueue[nextIndex]
 				if (!next) return
-				if (next.url) {
+				const playable = await this._ensureOnlineUrl(next)
+				if (playable) {
 					this.onlinePlayIndex = nextIndex
-					this._applyOnlineSong(next)
+					this._applyOnlineSong(playable)
 					this.savePlayerState()
+					this._prefetchOnlineNext()
 					return
 				}
 				this.onlinePlayIndex = nextIndex
@@ -379,12 +383,13 @@ export const usePlayerStore = defineStore('player', {
 				}
 			}
 
+			this.playbackError = '队列中的歌曲暂无播放权限'
 			this.setPlaying(false)
 		},
 
-		playPrevious() {
+		async playPrevious() {
 			if (this.isOnlineSong) {
-				this._playPreviousOnline()
+				await this._playPreviousOnline()
 				return
 			}
 			if (this.playlist.length === 0) return
@@ -419,7 +424,7 @@ export const usePlayerStore = defineStore('player', {
 			if (prevSong) this.playSong(prevSong)
 		},
 
-		_playPreviousOnline() {
+		async _playPreviousOnline() {
 			if (this.onlinePlayQueue.length === 0) return
 
 			if (this.currentTime > 3) {
@@ -445,10 +450,12 @@ export const usePlayerStore = defineStore('player', {
 			for (let attempts = 0; attempts < length; attempts++) {
 				const prev = this.onlinePlayQueue[prevIndex]
 				if (!prev) return
-				if (prev.url) {
+				const playable = await this._ensureOnlineUrl(prev)
+				if (playable) {
 					this.onlinePlayIndex = prevIndex
-					this._applyOnlineSong(prev)
+					this._applyOnlineSong(playable)
 					this.savePlayerState()
+					this._prefetchOnlineNext()
 					return
 				}
 				this.onlinePlayIndex = prevIndex
@@ -466,6 +473,7 @@ export const usePlayerStore = defineStore('player', {
 				}
 			}
 
+			this.playbackError = '队列中的歌曲暂无播放权限'
 			this.setPlaying(false)
 		},
 
@@ -539,9 +547,18 @@ export const usePlayerStore = defineStore('player', {
 		},
 
 		// ── 在线播放 ──
-		playOnlineSong(info: OnlineSongInfo, options?: { queue: OnlineSongInfo[]; startIndex: number }) {
-			// 无播放 URL 时不修改播放状态
-			if (!info.url) return
+		async playOnlineSong(
+			info: OnlineSongInfo,
+			options?: { queue: OnlineSongInfo[]; startIndex: number }
+		): Promise<boolean> {
+			// 播放链接按需获取：队列项可能尚未携带 URL
+			const resolved = info.url
+				? { url: info.url, urlType: info.urlType || 'mp3' }
+				: await resolveOnlineSongUrl(info.songMid)
+			if (!resolved?.url) {
+				this.playbackError = '该歌曲暂无播放权限'
+				return false
+			}
 
 			this.currentTime = 0
 			this.accumulatedPlayTime = 0
@@ -550,13 +567,13 @@ export const usePlayerStore = defineStore('player', {
 			this.currentSong = null
 			this.playbackError = ''
 
-			if (options?.queue) {
-				this.onlinePlayQueue = options.queue
-				this.onlinePlayIndex = options.startIndex
-			} else {
-				this.onlinePlayQueue = [info]
-				this.onlinePlayIndex = 0
+			const queue = options?.queue ? [...options.queue] : [{ ...info }]
+			const startIndex = options?.startIndex ?? 0
+			if (queue[startIndex]) {
+				queue[startIndex] = { ...queue[startIndex], url: resolved.url, urlType: resolved.urlType }
 			}
+			this.onlinePlayQueue = queue
+			this.onlinePlayIndex = startIndex
 
 			if (this.playMode === PlayMode.RANDOM) {
 				this._generateOnlineShuffleQueue()
@@ -565,8 +582,10 @@ export const usePlayerStore = defineStore('player', {
 				this.onlineShuffleIndex = -1
 			}
 
-			this._applyOnlineSong(info)
+			this._applyOnlineSong(queue[startIndex])
 			this.savePlayerState()
+			this._prefetchOnlineNext()
+			return true
 		},
 
 		_applyOnlineSong(info: OnlineSongInfo) {
@@ -577,11 +596,47 @@ export const usePlayerStore = defineStore('player', {
 			this.currentTime = 0
 			this.duration = 0
 			this.playing = true
-			audioEngine.load(info.url, true)
+			audioEngine.load(info.url || '', true)
 			const lyricsStore = useLyricsStore()
 			lyricsStore.loadOnlineLyricsByMid(this.onlineSongMid)
 			this.syncNowPlayingToMain()
 			this.syncNowPlayingPosition()
+		},
+
+		/** 解析队列项的播放链接，成功时写回队列项并返回该项 */
+		async _ensureOnlineUrl(item: OnlineSongInfo): Promise<OnlineSongInfo | null> {
+			if (item.url) return item
+			const cached = getCachedOnlineSongUrl(item.songMid)
+			const resolved = cached ?? (await resolveOnlineSongUrl(item.songMid))
+			if (!resolved?.url) return null
+			item.url = resolved.url
+			item.urlType = resolved.urlType
+			return item
+		},
+
+		/** 预取队列下一首的播放链接，避免切歌时等待 */
+		_prefetchOnlineNext() {
+			const length = this.onlinePlayQueue.length
+			if (length < 2) return
+
+			let nextIndex: number
+			if (this.playMode === PlayMode.RANDOM) {
+				if (this.onlineShuffleQueue.length === 0) {
+					this._generateOnlineShuffleQueue()
+				}
+				nextIndex = this.onlineShuffleQueue[this.onlineShuffleIndex + 1] ?? this.onlineShuffleQueue[0]
+			} else {
+				nextIndex = this.onlinePlayIndex + 1
+				if (nextIndex >= length) nextIndex = 0
+			}
+
+			const next = this.onlinePlayQueue[nextIndex]
+			if (!next?.songMid || next.url) return
+			void resolveOnlineSongUrl(next.songMid).then((resolved) => {
+				if (!resolved) return
+				next.url = resolved.url
+				next.urlType = resolved.urlType
+			})
 		},
 
 		_generateOnlineShuffleQueue() {

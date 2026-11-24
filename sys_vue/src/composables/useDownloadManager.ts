@@ -5,6 +5,7 @@
 import { ref } from 'vue'
 import { getSongDownloadBundle } from '@/api/qqmusic'
 import type { SongDownloadBundle, SongItem } from '@/types'
+import { resolveOnlineSongUrl } from './useOnlineSongUrl'
 
 /** 批量下载进度项 */
 export interface BatchDownloadItem {
@@ -76,15 +77,20 @@ export function useDownloadManager() {
 
 	/** 单曲下载（弹保存对话框），返回主进程下载结果 */
 	async function downloadSong(song: SongItem) {
-		if (!song.songUrl?.url) return
 		const id = String(song.songMid || song.songId || '')
 		if (id) downloadingIds.value.add(id)
 
 		try {
-			const ext = song.songUrl.urlType || 'mp3'
+			// 下载链接按需获取，不在进入歌单时预取
+			const resolved = song.songUrl?.url
+				? { url: song.songUrl.url, urlType: song.songUrl.urlType || 'mp3' }
+				: await resolveOnlineSongUrl(song.songMid || '')
+			if (!resolved?.url) throw new Error('该歌曲暂无下载权限')
+
+			const ext = resolved.urlType
 			const bundle = song.songMid ? await fetchBundle(song.songMid) : undefined
 			return await window.electronAPI.downloadSongWithMetadata({
-				url: bundle?.songUrl?.url || song.songUrl.url,
+				url: bundle?.songUrl?.url || resolved.url,
 				filename: buildFilename(song, ext),
 				metadata: buildMetadata(song, bundle, ext),
 			})
@@ -105,11 +111,16 @@ export function useDownloadManager() {
 		batchProgress.value.items[idx].status = 'downloading'
 
 		try {
-			const ext = song.songUrl?.urlType || 'mp3'
+			const resolved = song.songUrl?.url
+				? { url: song.songUrl.url, urlType: song.songUrl.urlType || 'mp3' }
+				: await resolveOnlineSongUrl(song.songMid || '')
+			if (!resolved?.url) throw new Error('该歌曲暂无下载权限')
+
+			const ext = resolved.urlType
 			const bundle = song.songMid ? await fetchBundle(song.songMid) : undefined
 
 			const result = await window.electronAPI.downloadSongToDir({
-				url: bundle?.songUrl?.url || song.songUrl!.url,
+				url: bundle?.songUrl?.url || resolved.url,
 				filename: buildFilename(song, ext),
 				targetDir,
 				metadata: buildMetadata(song, bundle, ext),
@@ -143,7 +154,7 @@ export function useDownloadManager() {
 
 	/** 批量下载 — 选目录 + 分块并发 */
 	async function batchDownload(songs: SongItem[]) {
-		const validSongs = songs.filter((s) => s.songUrl?.url)
+		const validSongs = songs.filter((s) => s.songMid || s.songId)
 		if (validSongs.length === 0) return
 
 		const dirResult = await window.electronAPI.selectDirectory()

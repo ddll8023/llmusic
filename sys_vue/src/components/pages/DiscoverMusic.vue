@@ -35,7 +35,6 @@ const urlTypeOptions = [
 const stepTextMap: Record<string, string> = {
   searching: '正在搜索歌曲…',
   covers: '正在加载封面…',
-  urls: '正在获取下载链接…',
   done: '搜索完成',
 }
 const stepText = computed(() => stepTextMap[discoverStore.searchStep] || '')
@@ -50,14 +49,16 @@ function toggleSearchMode() {
 }
 
 // ── 官方 Tab 事件 ──
-function handleOfficialPlay(song: SongItem) {
-  if (!song.songUrl?.url) return
+async function handleOfficialPlay(song: SongItem) {
   const info = discoverStore.playOnline(song)
-  playerStore.playOnlineSong(info)
+  const played = await playerStore.playOnlineSong(info)
+  if (!played) {
+    notification.warning(playerStore.playbackError || '该歌曲暂无播放权限')
+  }
 }
 
-function handleOfficialClickSong(song: SongItem) {
-  handleOfficialPlay(song)
+async function handleOfficialClickSong(song: SongItem) {
+  await handleOfficialPlay(song)
   playerStore.showLyricsDisplay()
 }
 
@@ -171,7 +172,7 @@ async function handleRetryFailed() {
           :loading="discoverStore.loading"
           :loading-text="stepText"
           :error-msg="discoverStore.errorMsg"
-          show-cover show-format show-action :unify-actions="true"
+          show-cover show-action :unify-actions="true"
           show-checkbox
           :official-disabled="!isLoggedIn"
           empty-text="暂无搜索结果"

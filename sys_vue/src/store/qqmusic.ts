@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { getUserPlaylists, getUserLikedSongs, getPlaylistSongsAll, getPlaylistSongs, getSongUrls } from '@/api/qqmusic'
+import { getUserPlaylists, getUserLikedSongs, getPlaylistSongsAll, getPlaylistSongs } from '@/api/qqmusic'
 import { useDownloadManager } from '@/composables/useDownloadManager'
 import { useAuthStore } from './auth'
 import type { OnlineSong, QMPlaylistItem } from '@/types'
@@ -11,10 +11,8 @@ interface PlaylistCacheEntry {
 }
 
 const PLAYLIST_CACHE_VERSION = 1
-const PLAYLIST_CACHE_TTL_MS = 10 * 60 * 1000
-// 播放链接回填：每批 50 首（与上游可接受批次一致），最多 2 批并发
-const SONG_URL_CHUNK_SIZE = 50
-const SONG_URL_CONCURRENCY = 2
+// 歌单元数据缓存 24 小时；播放链接按需获取，不落盘
+const PLAYLIST_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 
 export const useQqmusicStore = defineStore('qqmusic', () => {
   // ========== 用户创建的歌单 ==========
@@ -27,8 +25,6 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
   const playlistCache = ref(new Map<number, PlaylistCacheEntry>())
   // 歌单加载代次，防止旧响应覆盖新歌单
   let loadSeq = 0
-  // 播放链接回填代次，切换歌单或重新回填时作废旧批次
-  let urlFetchSeq = 0
 
   function getCurrentUserKey(): string {
     const auth = useAuthStore()
@@ -111,51 +107,10 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
   const { downloadingIds, batchProgress, downloadSong, batchDownload, retryFailed } = useDownloadManager()
 
   function setCurrentPlaylistId(id: number | null) {
-    // 使仍在进行的播放链接回填失效，避免旧歌单结果写回
-    urlFetchSeq++
     currentPlaylistId.value = id
     currentPlaylistSongs.value = []
     currentPlaylistTotal.value = 0
     loadingError.value = ''
-  }
-
-  /** 播放链接渐进回填：小批并发请求，每批返回即写入并刷新对应行 */
-  async function refreshPlaylistUrls(playlistId: number, songs: OnlineSong[]) {
-    const targets = songs.filter((s) => s.songMid && !s.songUrl?.url)
-    if (targets.length === 0) return
-
-    const seq = ++urlFetchSeq
-    const chunks: OnlineSong[][] = []
-    for (let i = 0; i < targets.length; i += SONG_URL_CHUNK_SIZE) {
-      chunks.push(targets.slice(i, i + SONG_URL_CHUNK_SIZE))
-    }
-
-    let cursor = 0
-    const worker = async () => {
-      while (cursor < chunks.length) {
-        const chunk = chunks[cursor++]
-        if (seq !== urlFetchSeq || currentPlaylistId.value !== playlistId) return
-        const mids = chunk.map((s) => s.songMid).filter((mid): mid is string => Boolean(mid))
-        if (mids.length === 0) continue
-        try {
-          const urlRes = await getSongUrls(String(Date.now()), mids)
-          // 等待期间可能已切换歌单或开始新一轮回填，丢弃过期结果
-          if (seq !== urlFetchSeq || currentPlaylistId.value !== playlistId) return
-          const urlList = urlRes.data.result || []
-          chunk.forEach((song, idx) => {
-            if (urlList[idx]?.url) {
-              song.songUrl = { url: urlList[idx].url, urlType: urlList[idx].urlType || 'mp3' }
-            }
-          })
-          // 重新赋值数组触发虚拟列表更新，让本批歌曲的播放/下载按钮立即可用
-          currentPlaylistSongs.value = [...songs]
-        } catch {
-          // 单批失败不影响其他批次，未回填的行保持禁用
-        }
-      }
-    }
-
-    await Promise.all(Array.from({ length: Math.min(SONG_URL_CONCURRENCY, chunks.length) }, worker))
   }
 
   async function checkPlaylistRemoteConsistency(
@@ -188,9 +143,9 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
         (cachedMids.length !== remoteMids.size || cachedMids.some((mid) => !remoteMids.has(mid)))
 
       if (countChanged || firstPageChanged) {
-        console.log(`QQ 歌单缓存与远端不一致，后台刷新: playlist=${playlistId}`)
+        console.log(`QQ 歌单缓存与远端不一致，后台静默刷新: playlist=${playlistId}`)
         if (currentPlaylistId.value === playlistId) {
-          await loadAllPlaylistSongs(playlistId, true)
+          void loadAllPlaylistSongs(playlistId, { force: true, silent: true })
         }
       }
     } catch (e) {
@@ -199,22 +154,31 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
     }
   }
 
-  async function loadAllPlaylistSongs(playlistId: number, force = false) {
+  /**
+   * 加载歌单全部歌曲
+   * `force` 跳过缓存全量重拉；`silent` 为后台静默更新，不进入加载态、不清空当前列表
+   */
+  async function loadAllPlaylistSongs(
+    playlistId: number,
+    options: { force?: boolean; silent?: boolean } = {}
+  ) {
+    const { force = false, silent = false } = options
     const seq = ++loadSeq
+
     if (!force) {
       const cached = playlistCache.value.get(playlistId)
       if (cached) {
-        currentPlaylistId.value = playlistId
-        currentPlaylistSongs.value = cached.songs
-        currentPlaylistTotal.value = cached.total
-        // 上次回填可能因切换歌单中断，这里补齐剩余播放链接
-        void refreshPlaylistUrls(playlistId, cached.songs)
+        if (!silent) {
+          currentPlaylistId.value = playlistId
+          currentPlaylistSongs.value = cached.songs
+          currentPlaylistTotal.value = cached.total
+        }
         return
       }
 
       const userKey = getCurrentUserKey()
 
-      // 优先读持久化缓存，秒开歌单；URL 在后台异步补齐
+      // 优先读持久化缓存，秒开歌单
       try {
         const cachedRes = await window.electronAPI.getQQPlaylistCache({ userKey, playlistId })
         if (cachedRes.success && cachedRes.payload && cachedRes.payload.version === PLAYLIST_CACHE_VERSION) {
@@ -226,8 +190,7 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
           currentPlaylistTotal.value = cachedRes.payload.total
           currentPlaylistLoading.value = false
           loadingError.value = ''
-          void refreshPlaylistUrls(playlistId, songs)
-          // 缓存超过 TTL 时做轻量一致性检查，不一致才后台刷新，不阻塞当前展示
+          // 缓存超过 TTL 时做轻量一致性检查，不一致才后台静默刷新，不阻塞当前展示
           if (Date.now() - cachedRes.payload.cachedAt > PLAYLIST_CACHE_TTL_MS) {
             void checkPlaylistRemoteConsistency(playlistId, userKey, cachedRes.payload.total, songs)
           }
@@ -239,8 +202,10 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
     }
 
     const userKey = getCurrentUserKey()
-    currentPlaylistLoading.value = true
-    loadingError.value = ''
+    if (!silent) {
+      currentPlaylistLoading.value = true
+      loadingError.value = ''
+    }
 
     try {
       let songs: OnlineSong[] = []
@@ -275,14 +240,16 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
       if (seq !== loadSeq) return
       if (getCurrentUserKey() !== userKey) return
 
-      // 先渲染歌单，播放链接随后异步补齐，不阻塞首屏
-      currentPlaylistId.value = playlistId
       playlistCache.value.set(playlistId, { songs, total })
-      currentPlaylistSongs.value = songs
-      currentPlaylistTotal.value = total
-      currentPlaylistLoading.value = false
-      isRefreshing.value = false
-      void refreshPlaylistUrls(playlistId, songs)
+      if (currentPlaylistId.value === playlistId || !silent) {
+        currentPlaylistId.value = playlistId
+        currentPlaylistSongs.value = songs
+        currentPlaylistTotal.value = total
+      }
+      if (!silent) {
+        currentPlaylistLoading.value = false
+        isRefreshing.value = false
+      }
 
       // 持久化只存歌单元数据，不存易失效的播放 URL
       try {
@@ -297,13 +264,17 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
       }
     } catch (e) {
       if (seq !== loadSeq || getCurrentUserKey() !== userKey) return
+      if (silent) {
+        console.error('后台刷新歌单失败:', e)
+        return
+      }
       currentPlaylistSongs.value = []
       currentPlaylistTotal.value = 0
       loadingError.value = '加载失败'
       isRefreshing.value = false
       console.error('加载歌单全部歌曲失败:', e)
     } finally {
-      if (seq === loadSeq) {
+      if (seq === loadSeq && !silent) {
         currentPlaylistLoading.value = false
       }
     }
@@ -318,7 +289,7 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
       console.error('删除 QQ 歌单缓存失败:', e)
     }
     isRefreshing.value = true
-    await loadAllPlaylistSongs(playlistId)
+    await loadAllPlaylistSongs(playlistId, { force: true })
   }
 
   async function clearAllCache(userKey?: string) {

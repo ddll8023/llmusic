@@ -1,5 +1,6 @@
 """QQ音乐业务服务——歌曲搜索、用户歌单、歌曲链接"""
 import asyncio
+from dataclasses import replace
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -35,10 +36,12 @@ ALBUM_COVER_TEMPLATE = "https://y.gtimg.cn/music/photo_new/T002R300x300M000{mid}
 CDN_DOMAIN = "https://isure.stream.qqmusic.qq.com/"
 RESOLVE_URL_TIMEOUT_SECONDS = 10
 SONGLIST_MAX_PAGES = 50
-# SDK 自身上限为 100，但上游 GetVkey 在 100 首时返回 104009，实测 50 首正常
+# SDK 自身上限为 100，按 50 首一批切分，控制单次请求规模
 SONG_URL_MAX_BATCH = 50
 # 分批取播放链接时的并发上限，避免一次性打满上游
 SONG_URL_BATCH_CONCURRENCY = 5
+# 上游取链接口对整批请求的拒绝码（平台/身份不符时整批返回）
+SONG_URL_REJECT_CODE = 104009
 
 
 # ========== 公共入口函数 ==========
@@ -182,32 +185,29 @@ def get_album_covers(album_mid_list, request_id=""):
 
 
 async def get_song_url_list_v2(song_mid_list, request_id=""):
-    """获取歌曲链接，有凭证→FLAC，失败降级→ACC_96匿名试听"""
+    """获取歌曲链接，有凭证→FLAC，缺失部分→ACC_96 试听补齐"""
     try:
         credential = get_credential()
     except ServiceException:
-        items = await _try_get_trial_urls(song_mid_list)
-        return SongUrlResponse(requestId=request_id, result=items)
+        credential = None
 
-    items = await _try_get_flac_urls(song_mid_list, credential)
-    if items is not None:
-        # 部分歌曲 FLAC 不可用时降级为试听
-        missing_mids = []
-        for i, item in enumerate(items):
-            if not item.url and i < len(song_mid_list):
-                missing_mids.append(song_mid_list[i])
-        if missing_mids:
-            trial_items = await _try_get_trial_urls(missing_mids)
-            trial_idx = 0
-            for i, item in enumerate(items):
-                if not item.url and trial_idx < len(trial_items):
-                    items[i] = trial_items[trial_idx]
-                    trial_idx += 1
-        return SongUrlResponse(requestId=request_id, result=items)
+    if credential is None:
+        items = [SongUrlItem(url="", urlType="mp3") for _ in song_mid_list]
+    else:
+        items, rejected = await _try_get_flac_urls(song_mid_list, credential)
+        if rejected:
+            # 上游整批拒绝时继续请求只会加深风控，不再走试听降级
+            return SongUrlResponse(requestId=request_id, result=items)
 
-    # FLAC 全部失败 → 匿名试听
-    logger.warning("FLAC 获取失败，降级到 ACC_96 试听")
-    items = await _try_get_trial_urls(song_mid_list)
+    # 部分歌曲 FLAC 不可用时降级为试听
+    missing_indexes = [index for index, item in enumerate(items) if not item.url]
+    if missing_indexes:
+        trial_items = await _try_get_trial_urls(
+            [song_mid_list[index] for index in missing_indexes], credential
+        )
+        for index, trial_item in zip(missing_indexes, trial_items):
+            items[index] = trial_item
+
     return SongUrlResponse(requestId=request_id, result=items)
 
 
@@ -354,69 +354,68 @@ async def _fetch_bundle_song_url(song_mid, request_id):
 
 
 async def _try_get_flac_urls(song_mid_list, credential):
-    """尝试获取 FLAC 无损链接，失败返回 None（按上游可接受批次并发请求）"""
-    client = await get_client()
-    semaphore = asyncio.Semaphore(SONG_URL_BATCH_CONCURRENCY)
+    """尝试获取 FLAC 无损链接，返回（有序结果, 是否被上游整批拒绝）
 
-    async def fetch_batch(batch):
-        async with semaphore:
-            return await client.execute(
-                client.song.get_song_urls(
-                    file_info=[SongFileInfo(mid=mid) for mid in batch],
-                    file_type=SongFileType.FLAC,
-                    credential=credential,
-                )
-            )
-
-    results = await asyncio.gather(
-        *(fetch_batch(batch) for batch in _chunk_mids(song_mid_list)),
-        return_exceptions=True,
-    )
-
-    failed = next((item for item in results if isinstance(item, BaseException)), None)
-    if failed is not None:
-        logger.error(f"FLAC 获取失败: {failed}")
-        return None
-
-    url_map = {}
-    for result in results:
-        _merge_url_map(url_map, result.data)
-    return _build_ordered_url_items(song_mid_list, url_map)
-
-
-async def _try_get_trial_urls(song_mid_list):
-    """以匿名凭证请求 ACC_96 试听链接（分批并发）
-
-    登录凭证被上游拒绝（如 104009）时，带凭证请求会整批失败；试听层固定走空凭证，
-    只受单曲版权限制（104003），仍能为可用歌曲拿到链接。
+    单批失败只影响该批，其余批次已获取的链接保留。
     """
+    return await _fetch_song_urls(song_mid_list, SongFileType.FLAC, credential, "FLAC")
+
+
+async def _try_get_trial_urls(song_mid_list, credential):
+    """获取 ACC_96 试听链接，凭证可用时带凭证请求，仅无凭证时匿名"""
+    items, _ = await _fetch_song_urls(
+        song_mid_list, SongFileType.ACC_96, credential or Credential(), "ACC_96"
+    )
+    return items
+
+
+async def _fetch_song_urls(song_mid_list, file_type, credential, tag):
+    """分批并发取链，逐批记录失败码并保留成功批次"""
     client = await get_client()
     semaphore = asyncio.Semaphore(SONG_URL_BATCH_CONCURRENCY)
+    url_map = {}
+    stats = {}
+    rejected = False
 
     async def fetch_batch(batch):
         async with semaphore:
-            return await client.execute(
-                client.song.get_song_urls(
-                    file_info=[SongFileInfo(mid=mid) for mid in batch],
-                    file_type=SongFileType.ACC_96,
-                    credential=Credential(),
-                )
+            request = client.song.get_song_urls(
+                file_info=[SongFileInfo(mid=mid) for mid in batch],
+                file_type=file_type,
+                credential=credential,
             )
+            # ANDROID comm 会携带设备会话 uid/sid，与登录音乐号不一致时上游整批拒绝（104009）；
+            # 清空这两个字段后服务端按登录凭证识别会员
+            return await client.execute(replace(request, comm={"uid": "", "sid": ""}))
 
-    results = await asyncio.gather(
-        *(fetch_batch(batch) for batch in _chunk_mids(song_mid_list)),
-        return_exceptions=True,
-    )
+    batches = _chunk_mids(song_mid_list)
+    for start in range(0, len(batches), SONG_URL_BATCH_CONCURRENCY):
+        if rejected:
+            break
+        window = batches[start : start + SONG_URL_BATCH_CONCURRENCY]
+        outcomes = await asyncio.gather(
+            *(fetch_batch(batch) for batch in window),
+            return_exceptions=True,
+        )
+        for outcome in outcomes:
+            code = _error_code(outcome)
+            if code is None:
+                _merge_url_map(url_map, outcome.data, stats)
+                continue
+            stats[code] = stats.get(code, 0) + 1
+            if code == SONG_URL_REJECT_CODE and not rejected:
+                detail = getattr(outcome, "data", None)
+                message = detail.get("msg") if isinstance(detail, dict) else None
+                logger.warning(f"{tag} 上游整批拒绝: code={code} msg={message}")
+                rejected = True
 
-    failed = next((item for item in results if isinstance(item, BaseException)), None)
-    if failed is not None:
-        logger.warning(f"ACC_96 试听获取失败: {failed}")
-        return [SongUrlItem(url="", urlType="mp3") for _ in song_mid_list]
-
-    url_map = {}
-    for result in results:
-        _merge_url_map(url_map, result.data)
-    return _build_ordered_url_items(song_mid_list, url_map)
+    items = _build_ordered_url_items(song_mid_list, url_map)
+    success = sum(1 for item in items if item.url)
+    if stats:
+        logger.warning(f"{tag} 取链部分失败: 请求={len(song_mid_list)} 成功={success} 失败码={stats}")
+    else:
+        logger.info(f"{tag} 取链完成: 请求={len(song_mid_list)} 成功={success}")
+    return items, rejected
 
 
 def _chunk_mids(song_mid_list: list[str]) -> list[list[str]]:
@@ -427,11 +426,27 @@ def _chunk_mids(song_mid_list: list[str]) -> list[list[str]]:
     ]
 
 
-def _merge_url_map(url_map: dict[str, str], url_items) -> None:
-    """把单批播放链接结果合并进 mid → url 映射"""
+def _error_code(outcome):
+    """提取批次异常中的业务码，正常结果返回 None"""
+    if not isinstance(outcome, BaseException):
+        return None
+    code = getattr(outcome, "code", None)
+    return code if isinstance(code, int) else -1
+
+
+def _merge_url_map(url_map: dict[str, str], url_items, stats: dict[int, int] | None = None) -> None:
+    """把单批播放链接结果合并进 mid → url 映射，并统计非 0 结果码"""
     for item in url_items:
-        url = f"{CDN_DOMAIN}{item.purl}" if item.purl and getattr(item, "result", 0) == 0 else ""
-        url_map[item.mid] = url
+        result_code = getattr(item, "result", 0)
+        if stats is not None and result_code:
+            stats[result_code] = stats.get(result_code, 0) + 1
+        url_map[item.mid] = f"{CDN_DOMAIN}{item.purl}" if item.purl and result_code == 0 else ""
+
+
+def _detect_url_type(url: str) -> str:
+    """按链接后缀识别音频格式，无法识别时按 mp3 处理"""
+    suffix = urlparse(url).path.rsplit(".", 1)[-1].lower()
+    return suffix if suffix in ("flac", "m4a", "mp3", "ogg", "mp4") else "mp3"
 
 
 def _build_ordered_url_items(song_mid_list: list[str], url_map: dict[str, str]) -> list[SongUrlItem]:
@@ -439,8 +454,7 @@ def _build_ordered_url_items(song_mid_list: list[str], url_map: dict[str, str]) 
     items = []
     for mid in song_mid_list:
         url = url_map.get(mid, "")
-        url_type = "flac" if "flac" in url.lower() else "mp3"
-        items.append(SongUrlItem(url=url or "", urlType=url_type))
+        items.append(SongUrlItem(url=url or "", urlType=_detect_url_type(url)))
     return items
 
 
@@ -516,5 +530,5 @@ def _build_songlist_item(song):
         createTime=song.time_public,
         album=AlbumInfo(**_build_album_info(song)),
         duration=_format_duration(song.interval),
-        songUrl=SongUrlInfo(url="", urlType="flac"),
+        songUrl=None,
     )

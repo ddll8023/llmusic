@@ -25,7 +25,7 @@ class AlbumInfo(BaseModel):
 
 class SongUrlInfo(BaseModel):
     url: str = Field(default="", description="歌曲播放/下载 URL")
-    urlType: str = Field(default="mp3", description="音频格式: mp3/flac")
+    urlType: str = Field(default="mp3", description="音频格式，如 mp3/flac/m4a/ogg")
 
 
 class SongItem(BaseModel):
@@ -136,7 +136,7 @@ class AlbumImgResponse(BaseModel):
 
 class SongUrlItem(BaseModel):
     url: str = Field(default="", description="歌曲 URL")
-    urlType: str = Field(default="mp3", description="音频格式: mp3/flac")
+    urlType: str = Field(default="mp3", description="音频格式，如 mp3/flac/m4a/ogg")
 
     model_config = ConfigDict(from_attributes=True)
 

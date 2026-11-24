@@ -60,38 +60,43 @@ function buildQueue(songs: OnlineSong[]): OnlineSongInfo[] {
     songName: s.songName,
     singer: s.singer,
     coverUrl: s.album?.albumCoverUrl || '',
-    url: s.songUrl?.url || '',
-    urlType: s.songUrl?.urlType || 'mp3',
+    url: s.songUrl?.url || undefined,
+    urlType: s.songUrl?.urlType || undefined,
   }))
 }
 
-function playSongWithContext(song: SongItem) {
-  if (!song.songUrl?.url) return
+async function playSongWithContext(song: SongItem) {
   const songs = filteredSongs.value
   const index = songs.findIndex((s) => (s.songMid || s.songId) === (song.songMid || song.songId))
   const queue = buildQueue(songs)
   const startIndex = index >= 0 ? index : 0
-  playerStore.playOnlineSong(queue[startIndex], { queue, startIndex })
+  const played = await playerStore.playOnlineSong(queue[startIndex], { queue, startIndex })
+  if (!played) {
+    notification.warning(playerStore.playbackError || '该歌曲暂无播放权限')
+  }
 }
 
-function handlePlayAll() {
-  const songs = filteredSongs.value.filter((s) => s.songUrl?.url)
+async function handlePlayAll() {
+  const songs = filteredSongs.value
   if (songs.length === 0) return
   const queue = buildQueue(songs)
   let startIndex = 0
   if (playerStore.playMode === PlayMode.RANDOM) {
     startIndex = Math.floor(Math.random() * queue.length)
   }
-  playerStore.playOnlineSong(queue[startIndex], { queue, startIndex })
+  const played = await playerStore.playOnlineSong(queue[startIndex], { queue, startIndex })
+  if (!played) {
+    notification.warning(playerStore.playbackError || '该歌曲暂无播放权限')
+  }
 }
 
 async function handleClickSong(song: SongItem) {
-  playSongWithContext(song);
+  await playSongWithContext(song);
   playerStore.showLyricsDisplay();
 }
 
-function handlePlay(song: SongItem) {
-  playSongWithContext(song);
+async function handlePlay(song: SongItem) {
+  await playSongWithContext(song);
 }
 
 /** 下载 IPC 返回结构（warning：元数据写入失败但已保存纯音频） */
@@ -152,7 +157,7 @@ const headerActions = computed(() => [
     label: '播放全部',
     icon: 'play',
     type: 'primary' as const,
-    disabled: !filteredSongs.value.some((s) => s.songUrl?.url),
+    disabled: filteredSongs.value.length === 0,
   },
   {
     key: 'refresh',
@@ -207,7 +212,6 @@ function handleActionClick(key: string) {
         :songs="filteredSongs"
         :downloading-ids="qqmusicStore.downloadingIds"
         :show-cover="true"
-        :show-format="true"
         :show-action="true"
         :show-checkbox="true"
         empty-text="歌单暂无歌曲"
