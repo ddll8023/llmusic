@@ -7,7 +7,7 @@
 - **桌面端**：Electron
 - **前端**：Vue 3、Vite、Pinia、Tailwind CSS v4、TypeScript
 - **后端**：Python、FastAPI、Uvicorn、Pydantic
-- **本地数据**：SQLite（better-sqlite3，统一存储在 Electron userData）
+- **本地数据**：SQLite（better-sqlite3，存储在应用数据目录：开发态 `.dev-data`，打包态程序目录 `data/`）
 - **在线音乐**：QQ Music SDK（搜索、获取链接、二维码登录）
 - **音频处理**：music-metadata、fluent-ffmpeg、ffmpeg-static、ffprobe-static
 
@@ -32,13 +32,14 @@
 
 ## 本地数据与开发/打包路径
 
-开发模式和打包模式统一使用 Electron `userData` 作为数据根目录：
+开发模式和打包模式使用固定的应用数据目录（Electron `userData` 指向该目录）：开发态为仓库根 `.dev-data/`，打包态为程序目录 `data/`（macOS 为 `.app` 同级目录）：
 
 ```text
-<userData>/
+<数据目录>/
 ├── llmusic.db
 ├── credential/credential.json
 ├── logs/operation.log
+├── logs/runtime.log
 └── transcode-cache/
 ```
 

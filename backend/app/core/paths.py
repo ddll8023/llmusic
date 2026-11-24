@@ -25,4 +25,5 @@ CREDENTIAL_DIR = DATA_DIR / "credential"
 LOG_DIR = DATA_DIR / "logs"
 CREDENTIAL_PATH = str(CREDENTIAL_DIR / "credential.json")
 LOG_PATH = str(LOG_DIR / "operation.log")
+RUNTIME_LOG_PATH = str(LOG_DIR / "runtime.log")
 DEVICE_PATH = str(DATA_DIR / "device.json")
