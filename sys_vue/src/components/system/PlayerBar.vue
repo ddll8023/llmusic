@@ -75,8 +75,19 @@ function computeCenterPosition(el: HTMLElement): { x: number; y: number } {
   }
 }
 
+const isResizing = ref(false)
+let resizeTimer: ReturnType<typeof setTimeout> | null = null
+
 // 监听收缩/展开状态变化：展开时保存位置，收缩时恢复
 watch(isCollapsed, (collapsed) => {
+  // 展开/收缩期间降低玻璃模糊与阴影开销，动画结束后恢复（见样式 .is-resizing）
+  isResizing.value = true
+  if (resizeTimer) clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(() => {
+    isResizing.value = false
+    resizeTimer = null
+  }, 420)
+
   if (collapsed) {
     // 收缩 → 恢复上次拖拽位置或居中
     if (savedDragPos.value) {
@@ -96,6 +107,10 @@ watch(isCollapsed, (collapsed) => {
     }
     autoHide.reset()
   }
+})
+
+onUnmounted(() => {
+  if (resizeTimer) clearTimeout(resizeTimer)
 })
 
 /** 收缩态拖拽样式 — 用 left/top 覆盖 CSS 居中定位 */
@@ -452,7 +467,7 @@ onMounted(() => {
 
 <template>
   <div ref="barWrapRef"
-    :class="['ribbon-wrap', { collapsed: isCollapsed, 'is-dragging': draggable.isDragging.value }]"
+    :class="['ribbon-wrap', { collapsed: isCollapsed, 'is-dragging': draggable.isDragging.value, 'is-resizing': isResizing }]"
     :style="dragInlineStyle"
     role="region" aria-label="播放控制栏"
     @mouseenter="autoHide.reset()" @mouseleave="autoHide.start()">
@@ -607,7 +622,6 @@ onMounted(() => {
               box-shadow var(--duration-fast) cubic-bezier(.16,1,.3,1);
   position: relative;
   overflow: clip;
-  will-change: height, box-shadow;
 }
 .ribbon-wrap.collapsed .ribbon {
   height: 52px;
@@ -620,12 +634,23 @@ onMounted(() => {
   border-radius: inherit;
   pointer-events: none;
   filter: var(--glass-svg-filter);
-  will-change: filter;
 }
 
 /* hover 玻璃增强 */
 .ribbon-wrap:hover .ribbon {
   box-shadow: var(--glass-panel-hover-shadow);
+}
+
+/* 展开/收缩动画期间降低重栅格化开销：缩小背景模糊半径并降为单层阴影，结束后恢复原样 */
+@media (prefers-reduced-motion: no-preference) {
+  .ribbon-wrap.is-resizing .ribbon {
+    backdrop-filter: saturate(var(--glass-saturate)) brightness(var(--glass-brightness)) blur(3px);
+    -webkit-backdrop-filter: saturate(var(--glass-saturate)) brightness(var(--glass-brightness)) blur(3px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+  }
+  .ribbon-wrap.is-resizing .ribbon-glass-overlay {
+    display: none;
+  }
 }
 
 /* 底部微光进度线 */

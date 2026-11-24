@@ -78,6 +78,9 @@
     max-width: 100%;
     height: auto;
     vertical-align: middle;
+    -webkit-user-drag: none;
+    user-select: none;
+    -webkit-user-select: none;
   }
 
   table {
@@ -246,12 +249,14 @@
 
 /* ========== 4. 悬停效果工具类 ========== */
 
-  /* 全局键盘焦点可见性（组件如使用 outline-none 需自行提供 focus-visible 指示） */
+/* 全局键盘焦点可见性（放入 base 层，允许组件的 outline-none / focus-visible:outline-none 覆盖；组件未自定义时作为回退指示） */
+@layer base {
   :focus-visible {
     outline: 2px solid var(--color-accent-green);
     outline-offset: 2px;
     border-radius: 4px;
   }
+}
 
 .hover-lift {
   transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),

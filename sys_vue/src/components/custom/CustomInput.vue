@@ -96,7 +96,7 @@ const isReadonly = computed(() => props.readonly ? 'bg-surface-elevated cursor-d
 
 const inputWrapperClasses = computed(() => {
     return [
-        'relative flex items-center bg-surface-base border-2 border-line-base rounded-lg transition-[background-color,border-color,box-shadow] duration-200 overflow-hidden',
+        'relative flex items-center gap-2 bg-surface-base border-2 border-line-base rounded-lg transition-[background-color,border-color,box-shadow] duration-200 overflow-hidden',
         sizeMap[props.size],
         stateClasses.value,
         isDisabled.value,
@@ -104,8 +104,7 @@ const inputWrapperClasses = computed(() => {
         props.loading ? 'cursor-wait' : '',
         props.prefixIcon || props.loading ? prefixPaddingMap[props.size] : '',
         hasIcon.value && (props.suffixIcon || showClearButton.value || showPasswordButton.value) ? suffixPaddingMap[props.size] : '',
-        'hover:border-line-light',
-        isFocused.value ? 'hover:border-accent-green' : '',
+        isFocused.value || props.error || props.success ? '' : 'hover:border-line-light',
         props.customClass || '',
     ].filter(Boolean).join(' ');
 });
