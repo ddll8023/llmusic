@@ -37,7 +37,7 @@ def get_album_images(req: schemas_qqmusic.AlbumImgRequest):
 
 @router.post("/song/song-url", response_model=ApiResponse[schemas_qqmusic.SongUrlResponse])
 async def get_song_urls(req: schemas_qqmusic.SongUrlRequest):
-    """获取歌曲链接（有凭证→FLAC，无凭证→ACC_96试听）"""
+    """获取歌曲链接（有凭证先取 FLAC，失败或被拒降级匿名 ACC_96 试听）"""
     result = await services_qqmusic.get_song_url_list_v2(
         song_mid_list=req.songIdList,
         request_id=req.requestId,

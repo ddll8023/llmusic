@@ -1,9 +1,11 @@
 """QQ Music API 客户端管理"""
 import asyncio
+from pathlib import Path
 
 from qqmusic_api import Client
 from qqmusic_api.models.request import Credential
 
+from app.core.paths import DEVICE_PATH
 from app.credential.get_credential import get_credential
 from app.schemas.common import ErrorCode
 from app.utils.exception import ServiceException
@@ -13,6 +15,16 @@ logger = setup_logger(__name__)
 
 _client: Client | None = None
 _client_lock = asyncio.Lock()
+
+
+def create_client(credential: Credential | None = None) -> Client:
+    """创建共享同一设备身份的 Client
+
+    设备信息持久化到 DEVICE_PATH：SDK 未传 device_path 时设备只存在内存，
+    每次实例化都会被服务端识别为新设备，反复扫码登录会触发登录设备超限。
+    """
+    Path(DEVICE_PATH).parent.mkdir(parents=True, exist_ok=True)
+    return Client(credential=credential, device_path=DEVICE_PATH)
 
 
 async def get_client():
@@ -32,7 +44,7 @@ async def get_client():
                 logger.warning("未找到 QQ 音乐登录凭证，使用匿名客户端（部分功能受限）")
             else:
                 raise
-        _client = Client(credential=credential)
+        _client = create_client(credential)
     return _client
 
 
@@ -45,7 +57,7 @@ async def refresh_client(credential: Credential):
                 await _client.close()
             except Exception:
                 logger.warning("关闭旧 Client 失败，继续创建新实例", exc_info=True)
-        _client = Client(credential=credential)
+        _client = create_client(credential)
 
 
 async def reset_client():

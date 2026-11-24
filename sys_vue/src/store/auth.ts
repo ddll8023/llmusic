@@ -87,9 +87,9 @@ export const useAuthStore = defineStore('auth', () => {
 					const qqmusicStore = useQqmusicStore()
 					qqmusicStore.loadUserPlaylists()
 				}
-			} catch {
+			} catch (e) {
 				qrStatus.value = 'error'
-				qrMessage.value = '查询登录状态失败'
+				qrMessage.value = e instanceof Error && e.message ? e.message : '查询登录状态失败'
 				stopPolling()
 			}
 		}, 1500)

@@ -7,13 +7,13 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
-from qqmusic_api import Client
+from qqmusic_api.core.exceptions import LoginDeviceLimitError, LoginError
 from qqmusic_api.models.login import QRCodeLoginEvents, QRLoginType
 from qqmusic_api.models.request import Credential
 from qqmusic_api.modules.login_utils import QRCodeLoginSession
 
 from app.core.paths import CREDENTIAL_DIR, CREDENTIAL_PATH
-from app.qqmusic.client import get_client, refresh_client, reset_client
+from app.qqmusic.client import create_client, get_client, refresh_client, reset_client
 from app.schemas.common import ErrorCode
 from app.services.operation_log import log_operation
 from app.utils.exception import ServiceException
@@ -30,7 +30,6 @@ _EVENT_STATUS_MAP = {
     QRCodeLoginEvents.DONE: "done",
     QRCodeLoginEvents.TIMEOUT: "expired",
     QRCodeLoginEvents.REFUSE: "error",
-    QRCodeLoginEvents.OTHER: "error",
 }
 
 _LOGIN_TYPE_MAP = {
@@ -168,7 +167,7 @@ async def create_qrcode_session(login_type: str):
     if qr_type is None:
         raise ServiceException(ErrorCode.PARAM_ERROR, "不支持的登录方式")
 
-    client = Client()
+    client = create_client()
     sdk_session = QRCodeLoginSession(
         api=client.login, login_type=qr_type, timeout_seconds=QR_SESSION_TIMEOUT_SECONDS
     )
@@ -277,6 +276,14 @@ async def _poll_qrcode_events(session: _LoginSession):
 
             if status in ("done", "expired", "error"):
                 break
+    except LoginDeviceLimitError:
+        session.latest_event = "error"
+        session.message = "登录设备超限，请先在手机 QQ 音乐中删除其他登录设备后重试"
+        logger.warning(f"登录设备超限: session_id={session.session_id}")
+    except LoginError as exc:
+        session.latest_event = "error"
+        session.message = exc.message or "登录失败，请重试"
+        logger.error(f"二维码轮询业务异常: session_id={session.session_id} error={exc}")
     except Exception as exc:
         session.latest_event = "error"
         session.message = "登录过程中发生异常"

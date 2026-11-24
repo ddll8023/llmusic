@@ -7,10 +7,10 @@ import { spawn, type ChildProcess } from "child_process"
 import path from "path"
 import http from "http"
 import electron from "electron"
-import { getStableAppDataPath } from "./utils/appDataPath"
+import { resolveAppDataPath } from "./utils/appDataPath"
 
 const ROOT_DIR = path.resolve(__dirname, "..", "..")
-const APP_DATA_DIR = getStableAppDataPath()
+const APP_DATA_DIR = resolveAppDataPath({ isPackaged: false, repoRoot: ROOT_DIR, exePath: process.execPath })
 const BACKEND_DIR = path.join(ROOT_DIR, "backend")
 const FRONTEND_DIR = path.join(ROOT_DIR, "sys_vue")
 import { BACKEND_PORT } from "./constants/backend"

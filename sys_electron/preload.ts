@@ -65,9 +65,6 @@ const CHANNELS = {
 	GET_QQ_USER_PLAYLISTS_CACHE: "get-qq-user-playlists-cache",
 	SAVE_QQ_USER_PLAYLISTS_CACHE: "save-qq-user-playlists-cache",
 	CLEAR_QQ_ONLINE_CACHE: "clear-qq-online-cache",
-	// --- 窗口行为 ---
-	SET_CLOSE_BEHAVIOR: "set-close-behavior",
-	GET_CLOSE_BEHAVIOR: "get-close-behavior",
 	// --- 外部文件打开 ---
 	OPEN_AUDIO_FILE: "open-audio-file",
 	// --- 桌面歌词 ---
@@ -180,8 +177,6 @@ const compatAPI: Record<string, unknown> = {
 	isWindowMaximized: () => ipcRenderer.invoke(CHANNELS.IS_WINDOW_MAXIMIZED),
 	onWindowMaximizedChange: (callback: (...args: unknown[]) => void) =>
 		createListener(CHANNELS.WINDOW_MAXIMIZED_CHANGE, callback),
-	setCloseBehavior: (behavior: string) => ipcRenderer.invoke(CHANNELS.SET_CLOSE_BEHAVIOR, behavior),
-	getCloseBehavior: () => ipcRenderer.invoke(CHANNELS.GET_CLOSE_BEHAVIOR),
 
 	// 标签编辑
 	getSongTags: (songId: string) => ipcRenderer.invoke(CHANNELS.GET_SONG_TAGS, songId),

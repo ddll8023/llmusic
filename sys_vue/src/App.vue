@@ -30,9 +30,6 @@ const lyricsStore = useLyricsStore();
 const desktopLyricsStore = useDesktopLyricsStore();
 const mediaStore = useMediaStore();
 
-// 初始化窗口关闭行为
-uiStore.initCloseBehavior();
-
 // 桌面歌词状态初始化
 desktopLyricsStore.init();
 

@@ -82,10 +82,6 @@ export const CHANNELS = {
 
 	// --- 文件路径获取 ---
 
-	// --- 窗口行为设置 ---
-	SET_CLOSE_BEHAVIOR: "set-close-behavior",
-	GET_CLOSE_BEHAVIOR: "get-close-behavior",
-
 	// --- 直接从文件获取封面 ---
 	GET_COVER_FROM_FILE: "get-cover-from-file",
 

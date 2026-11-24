@@ -97,8 +97,6 @@ declare global {
 		/** 查询当前窗口是否处于最大化状态 */
 		isWindowMaximized: () => Promise<IpcResult<{ maximized?: boolean }>>
 		showWindow: () => Promise<IpcResult>
-		setCloseBehavior: (behavior: string) => Promise<IpcResult<{ behavior?: string }>>
-		getCloseBehavior: () => Promise<IpcResult<{ behavior?: string }>>
 
 		// ── 应用更新 ──
 		getUpdateStatus: () => Promise<IpcResult<AppUpdateStatus>>

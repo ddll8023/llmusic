@@ -4,16 +4,7 @@ import { dialog, shell, clipboard } from "electron"
 import { CHANNELS } from "../../constants/ipcChannels"
 import type { IpcHandlerModule } from "../../types"
 
-/** 窗口关闭行为的读写访问器（状态由 main.ts 的 appState 持有） */
-export interface CloseBehaviorAccessor {
-	get: () => string
-	set: (behavior: string) => boolean
-}
-
-function createWindowHandlers(
-	mainWindow: Electron.BrowserWindow,
-	closeBehavior: CloseBehaviorAccessor
-): IpcHandlerModule {
+function createWindowHandlers(mainWindow: Electron.BrowserWindow): IpcHandlerModule {
 	const handlers = [
 		{
 			channel: CHANNELS.SELECT_DIRECTORY,
@@ -87,21 +78,6 @@ function createWindowHandlers(
 			handler: () => {
 				if (!mainWindow) return { success: false, error: "窗口不存在" }
 				return { success: true, maximized: mainWindow.isMaximized() }
-			},
-		},
-		{
-			channel: CHANNELS.SET_CLOSE_BEHAVIOR,
-			handler: (_event: Electron.IpcMainInvokeEvent, behavior: string) => {
-				if (!closeBehavior.set(behavior)) {
-					return { success: false, error: `无效的关闭行为: ${behavior}` }
-				}
-				return { success: true, behavior }
-			},
-		},
-		{
-			channel: CHANNELS.GET_CLOSE_BEHAVIOR,
-			handler: () => {
-				return { success: true, behavior: closeBehavior.get() }
 			},
 		},
 		{

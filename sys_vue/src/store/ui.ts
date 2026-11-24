@@ -11,20 +11,16 @@ interface UiState {
 	currentView: string
 	lyricsAnimationStyle: string
 	lyricsSpectrumEnabled: boolean
-	closeBehavior: string
 	playerBarCollapsed: boolean
 	playerBarAutoHide: boolean
 	performanceMode: boolean
 	developerMode: boolean
 }
 
-type CloseBehavior = 'exit' | 'minimize'
-
 const loadState = () => {
 	try {
 		const savedLyricsAnimation = localStorage.getItem('lyricsAnimationStyle')
 		const savedLyricsSpectrum = localStorage.getItem('lyricsSpectrumEnabled')
-		const savedCloseBehavior = localStorage.getItem('closeBehavior')
 		const savedSidebarVisible = localStorage.getItem('sidebarVisible')
 		const savedPerformanceMode = localStorage.getItem('performanceMode')
 		const savedDeveloperMode = localStorage.getItem('developerMode')
@@ -33,7 +29,6 @@ const loadState = () => {
 			lyricsAnimationStyle: savedLyricsAnimation || 'fade',
 			// 未显式关闭时默认开启频谱可视化
 			lyricsSpectrumEnabled: savedLyricsSpectrum !== 'false',
-			closeBehavior: savedCloseBehavior || 'exit',
 			// 尊重用户设置：显式存为 'false' 时保持隐藏
 			isSidebarVisible: savedSidebarVisible !== 'false',
 			performanceMode: savedPerformanceMode === 'true',
@@ -43,7 +38,6 @@ const loadState = () => {
 		return {
 			lyricsAnimationStyle: 'fade' as const,
 			lyricsSpectrumEnabled: true,
-			closeBehavior: 'exit' as const,
 			isSidebarVisible: true,
 			performanceMode: false,
 			developerMode: false,
@@ -64,7 +58,6 @@ export const useUiStore = defineStore('ui', {
 			currentView: 'main',
 			lyricsAnimationStyle: saved.lyricsAnimationStyle,
 			lyricsSpectrumEnabled: saved.lyricsSpectrumEnabled,
-			closeBehavior: saved.closeBehavior,
 			playerBarCollapsed: false,
 			playerBarAutoHide: false,
 			performanceMode: saved.performanceMode,
@@ -221,25 +214,6 @@ export const useUiStore = defineStore('ui', {
 			}
 		},
 
-		async setCloseBehavior(behavior: CloseBehavior) {
-			if (behavior !== 'exit' && behavior !== 'minimize') {
-				console.error('无效的窗口关闭行为:', behavior)
-				return false
-			}
-
-			const result = await window.electronAPI.setCloseBehavior(behavior)
-			if (result.success) {
-				this.closeBehavior = behavior
-				try {
-					localStorage.setItem('closeBehavior', behavior)
-				} catch (e) {
-					console.error('保存设置失败:', e)
-				}
-				return true
-			}
-			return false
-		},
-
 		collapsePlayerBar() {
 			this.playerBarCollapsed = true
 		},
@@ -254,18 +228,6 @@ export const useUiStore = defineStore('ui', {
 
 		togglePlayerBarAutoHide() {
 			this.playerBarAutoHide = !this.playerBarAutoHide
-		},
-
-		async initCloseBehavior() {
-			try {
-				const result = await window.electronAPI.getCloseBehavior()
-				if (result.success && result.behavior && result.behavior !== this.closeBehavior) {
-					this.closeBehavior = result.behavior
-					localStorage.setItem('closeBehavior', result.behavior)
-				}
-			} catch (e) {
-				console.error('初始化窗口关闭行为失败:', e)
-			}
 		},
 	},
 })

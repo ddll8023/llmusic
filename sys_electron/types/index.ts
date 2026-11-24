@@ -26,7 +26,6 @@ export interface BackendState {
 export interface AppState {
 	mainWindow: BrowserWindow | null
 	tray: Electron.Tray | null
-	closeWindowBehavior: "exit" | "minimize"
 	ipcDisposer: (() => void) | null
 	pendingFileToOpen: string | null
 }

@@ -7,7 +7,7 @@ dependencies = [
     "fastapi",
     "uvicorn[standard]",
     "pydantic-settings",
-    "qqmusic-api-python",
+    "qqmusic-api-python>=0.9.0,<0.10",
     "httpx",
 ]
 

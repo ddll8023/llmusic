@@ -3,7 +3,8 @@ import asyncio
 from urllib.parse import parse_qs, urlparse
 
 import httpx
-from qqmusic_api.core.exceptions import LoginExpiredError, NotLoginError, RatelimitedError
+from qqmusic_api.core.exceptions import CredentialExpiredError, CredentialInvalidError, RatelimitedError
+from qqmusic_api.models.request import Credential
 from qqmusic_api.modules.song import SongFileInfo, SongFileType
 from qqmusic_api.modules.search import SearchType
 
@@ -34,6 +35,10 @@ ALBUM_COVER_TEMPLATE = "https://y.gtimg.cn/music/photo_new/T002R300x300M000{mid}
 CDN_DOMAIN = "https://isure.stream.qqmusic.qq.com/"
 RESOLVE_URL_TIMEOUT_SECONDS = 10
 SONGLIST_MAX_PAGES = 50
+# SDK 自身上限为 100，但上游 GetVkey 在 100 首时返回 104009，实测 50 首正常
+SONG_URL_MAX_BATCH = 50
+# 分批取播放链接时的并发上限，避免一次性打满上游
+SONG_URL_BATCH_CONCURRENCY = 5
 
 
 # ========== 公共入口函数 ==========
@@ -76,7 +81,7 @@ async def get_song_detail(song_id, request_id=""):
         detail = await client.execute(client.song.get_detail(song_id))
     except ServiceException:
         raise
-    except (LoginExpiredError, NotLoginError, RatelimitedError) as exc:
+    except (CredentialExpiredError, CredentialInvalidError, RatelimitedError) as exc:
         raise _convert_credential_error(exc) from exc
     except Exception:
         logger.error(f"获取歌曲详情失败: song_id={song_id}", exc_info=True)
@@ -96,7 +101,7 @@ async def get_songlist_detail(songlist_id, page, page_size, request_id=""):
         )
     except ServiceException:
         raise
-    except (LoginExpiredError, NotLoginError, RatelimitedError) as exc:
+    except (CredentialExpiredError, CredentialInvalidError, RatelimitedError) as exc:
         raise _convert_credential_error(exc) from exc
     except Exception:
         logger.error(f"获取歌单详情失败: songlist_id={songlist_id}", exc_info=True)
@@ -131,7 +136,7 @@ async def get_songlist_detail_all(songlist_id, request_id=""):
             total = page.total or total
     except ServiceException:
         raise
-    except (LoginExpiredError, NotLoginError, RatelimitedError) as exc:
+    except (CredentialExpiredError, CredentialInvalidError, RatelimitedError) as exc:
         raise _convert_credential_error(exc) from exc
     except Exception:
         logger.error(f"获取歌单全部歌曲失败: songlist_id={songlist_id}", exc_info=True)
@@ -176,7 +181,7 @@ async def search_by_keyword(keyword, page, page_size, request_id=""):
         )
     except ServiceException:
         raise
-    except (LoginExpiredError, NotLoginError, RatelimitedError) as exc:
+    except (CredentialExpiredError, CredentialInvalidError, RatelimitedError) as exc:
         raise _convert_credential_error(exc) from exc
     except Exception:
         logger.error(f"关键词搜索失败: keyword={keyword}", exc_info=True)
@@ -237,7 +242,7 @@ async def get_user_playlists():
         )
     except ServiceException:
         raise
-    except (LoginExpiredError, NotLoginError, RatelimitedError) as exc:
+    except (CredentialExpiredError, CredentialInvalidError, RatelimitedError) as exc:
         raise _convert_credential_error(exc) from exc
     except Exception:
         logger.error("获取用户歌单失败", exc_info=True)
@@ -271,7 +276,7 @@ async def get_user_liked_songs(page=1, page_size=20):
         )
     except ServiceException:
         raise
-    except (LoginExpiredError, NotLoginError, RatelimitedError) as exc:
+    except (CredentialExpiredError, CredentialInvalidError, RatelimitedError) as exc:
         raise _convert_credential_error(exc) from exc
     except Exception:
         logger.error("获取用户喜欢歌曲失败", exc_info=True)
@@ -313,9 +318,9 @@ async def get_song_download_bundle(song_mid, request_id=""):
 
 def _convert_credential_error(exc):
     """将 SDK 凭证/限流异常转换为对应错误码的业务异常"""
-    if isinstance(exc, LoginExpiredError):
+    if isinstance(exc, CredentialExpiredError):
         return ServiceException(ErrorCode.TOKEN_EXPIRED, "登录已过期，请重新扫码登录")
-    if isinstance(exc, NotLoginError):
+    if isinstance(exc, CredentialInvalidError):
         return ServiceException(ErrorCode.NOT_LOGGED_IN, "请先登录")
     return ServiceException(ErrorCode.RATE_LIMITED, "操作过于频繁，请稍后重试")
 
@@ -326,7 +331,7 @@ async def _fetch_bundle_detail(client, song_mid):
         return await client.execute(client.song.get_detail(song_mid))
     except ServiceException:
         raise
-    except (LoginExpiredError, NotLoginError, RatelimitedError) as exc:
+    except (CredentialExpiredError, CredentialInvalidError, RatelimitedError) as exc:
         raise _convert_credential_error(exc) from exc
     except Exception:
         logger.error(f"获取歌曲详情失败: song_mid={song_mid}", exc_info=True)
@@ -339,12 +344,11 @@ async def _fetch_bundle_lyrics(client, song_mid):
         lyric_result = await client.execute(client.lyric.get_lyric(song_mid, trans=True, roma=True))
         if not lyric_result:
             return ""
-        decrypted = lyric_result.decrypt()
-        lyrics = decrypted.lyric or ""
-        if decrypted.trans:
-            lyrics += "\n\n" + decrypted.trans
-        if decrypted.roma:
-            lyrics += "\n\n" + decrypted.roma
+        lyrics = lyric_result.lyric or ""
+        if lyric_result.trans:
+            lyrics += "\n\n" + lyric_result.trans
+        if lyric_result.roma:
+            lyrics += "\n\n" + lyric_result.roma
         return lyrics
     except Exception:
         logger.warning(f"获取歌词失败: song_mid={song_mid}")
@@ -366,49 +370,84 @@ async def _fetch_bundle_song_url(song_mid, request_id):
 
 
 async def _try_get_flac_urls(song_mid_list, credential):
-    """尝试获取 FLAC 无损链接，失败返回 None"""
+    """尝试获取 FLAC 无损链接，失败返回 None（按上游可接受批次并发请求）"""
     client = await get_client()
-    file_info = [SongFileInfo(mid=mid) for mid in song_mid_list]
-    try:
-        flac_result = await client.execute(
-            client.song.get_song_urls(
-                file_info=file_info,
-                file_type=SongFileType.FLAC,
-                credential=credential,
+    semaphore = asyncio.Semaphore(SONG_URL_BATCH_CONCURRENCY)
+
+    async def fetch_batch(batch):
+        async with semaphore:
+            return await client.execute(
+                client.song.get_song_urls(
+                    file_info=[SongFileInfo(mid=mid) for mid in batch],
+                    file_type=SongFileType.FLAC,
+                    credential=credential,
+                )
             )
-        )
-    except Exception:
-        logger.error("FLAC 获取失败", exc_info=True)
+
+    results = await asyncio.gather(
+        *(fetch_batch(batch) for batch in _chunk_mids(song_mid_list)),
+        return_exceptions=True,
+    )
+
+    failed = next((item for item in results if isinstance(item, BaseException)), None)
+    if failed is not None:
+        logger.error(f"FLAC 获取失败: {failed}")
         return None
 
     url_map = {}
-    for item in flac_result.data:
-        url = f"{CDN_DOMAIN}{item.purl}" if item.purl and getattr(item, "result", 0) == 0 else ""
-        url_map[item.mid] = url
+    for result in results:
+        _merge_url_map(url_map, result.data)
     return _build_ordered_url_items(song_mid_list, url_map)
 
 
 async def _try_get_trial_urls(song_mid_list):
-    """通过全局客户端请求 ACC_96 试听链接（复用已有登录凭证）"""
-    client = await get_client()
-    file_info = [SongFileInfo(mid=mid) for mid in song_mid_list]
+    """以匿名凭证请求 ACC_96 试听链接（分批并发）
 
-    try:
-        result = await client.execute(
-            client.song.get_song_urls(
-                file_info=file_info,
-                file_type=SongFileType.ACC_96,
+    登录凭证被上游拒绝（如 104009）时，带凭证请求会整批失败；试听层固定走空凭证，
+    只受单曲版权限制（104003），仍能为可用歌曲拿到链接。
+    """
+    client = await get_client()
+    semaphore = asyncio.Semaphore(SONG_URL_BATCH_CONCURRENCY)
+
+    async def fetch_batch(batch):
+        async with semaphore:
+            return await client.execute(
+                client.song.get_song_urls(
+                    file_info=[SongFileInfo(mid=mid) for mid in batch],
+                    file_type=SongFileType.ACC_96,
+                    credential=Credential(),
+                )
             )
-        )
-    except Exception:
-        logger.warning("ACC_96 试听获取失败（部分歌曲可能没有 FLAC 且试听不可用）")
+
+    results = await asyncio.gather(
+        *(fetch_batch(batch) for batch in _chunk_mids(song_mid_list)),
+        return_exceptions=True,
+    )
+
+    failed = next((item for item in results if isinstance(item, BaseException)), None)
+    if failed is not None:
+        logger.warning(f"ACC_96 试听获取失败: {failed}")
         return [SongUrlItem(url="", urlType="mp3") for _ in song_mid_list]
 
     url_map = {}
-    for item in result.data:
+    for result in results:
+        _merge_url_map(url_map, result.data)
+    return _build_ordered_url_items(song_mid_list, url_map)
+
+
+def _chunk_mids(song_mid_list: list[str]) -> list[list[str]]:
+    """按上游可接受批次（50 首）切分 mid 列表"""
+    return [
+        song_mid_list[index : index + SONG_URL_MAX_BATCH]
+        for index in range(0, len(song_mid_list), SONG_URL_MAX_BATCH)
+    ]
+
+
+def _merge_url_map(url_map: dict[str, str], url_items) -> None:
+    """把单批播放链接结果合并进 mid → url 映射"""
+    for item in url_items:
         url = f"{CDN_DOMAIN}{item.purl}" if item.purl and getattr(item, "result", 0) == 0 else ""
         url_map[item.mid] = url
-    return _build_ordered_url_items(song_mid_list, url_map)
 
 
 def _build_ordered_url_items(song_mid_list: list[str], url_map: dict[str, str]) -> list[SongUrlItem]:

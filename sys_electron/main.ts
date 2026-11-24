@@ -49,12 +49,17 @@ protocol.registerSchemesAsPrivileged([
 // 仓库根目录：编译产物位于 sys_electron/dist-ts/ 下，需上溯两级才是仓库根
 const REPO_ROOT = path.resolve(__dirname, "..", "..")
 
+// 数据目录必须在 ready 前重定向，Chromium 会话与缓存才会写入便携目录
+try {
+	configureAppDataPath(REPO_ROOT)
+} catch (error) {
+	console.error("[Main] 用户数据目录预置失败:", error)
+}
+
 
 // 后端进程状态
 let backendProcess: ChildProcess | null = null
 let isWaitingBackendStop = false
-// 是否正在退出应用（darwin 上用于区分"关窗口隐藏"与"真正退出"）
-let isQuitting = false
 
 // 后端状态对象，供 IPC 查询
 const backendState: BackendState = {
@@ -226,7 +231,6 @@ function stopBackend(): Promise<void> {
 const appState: AppState = {
 	mainWindow: null,
 	tray: null,
-	closeWindowBehavior: "exit",
 	ipcDisposer: null,
 	pendingFileToOpen: null,
 }
@@ -254,27 +258,6 @@ function createWindow(): BrowserWindow {
 			nodeIntegration: false,
 			contextIsolation: true,
 		},
-	})
-
-	mainWindow.on("close", (event) => {
-		// macOS 惯例：关闭窗口仅隐藏，进程与播放/扫描状态保持存活（Cmd+Q 才真正退出）
-		if (process.platform === "darwin" && !isQuitting) {
-			event.preventDefault()
-			mainWindow.hide()
-			return
-		}
-		if (appState.closeWindowBehavior === "minimize" && mainWindow) {
-			event.preventDefault()
-			mainWindow.hide()
-
-			if (process.platform === "win32" && appState.tray) {
-				appState.tray.displayBalloon({
-					title: "LLMusic 已最小化",
-					content: "应用程序正在后台运行，点击托盘图标恢复。",
-					iconType: "info",
-				})
-			}
-		}
 	})
 
 	if (app.isPackaged) {
@@ -359,17 +342,6 @@ function createTray(): Tray {
 	})
 
 	return tray
-}
-
-/**
- * 设置窗口关闭行为
- */
-function setCloseWindowBehavior(behavior: string): boolean {
-	if (behavior === "exit" || behavior === "minimize") {
-		appState.closeWindowBehavior = behavior
-		return true
-	}
-	return false
 }
 
 /**
@@ -481,7 +453,7 @@ async function startBackendInBackground(): Promise<void> {
  */
 async function initializeApp(): Promise<void> {
 	try {
-		configureAppDataPath()
+		configureAppDataPath(REPO_ROOT)
 	} catch (error) {
 		console.error("用户数据目录初始化失败:", error)
 		dialog.showErrorBox(
@@ -518,10 +490,7 @@ async function initializeApp(): Promise<void> {
 
 		appState.mainWindow = createWindow()
 
-		appState.ipcDisposer = setupIpcHandlers(appState.mainWindow, {
-			get: () => appState.closeWindowBehavior,
-			set: setCloseWindowBehavior,
-		})
+		appState.ipcDisposer = setupIpcHandlers(appState.mainWindow)
 
 		initializeAppUpdater(appState.mainWindow)
 		void initDesktopLyricWindow()
@@ -620,10 +589,7 @@ function recreateWindow(): void {
 
 	appState.mainWindow = createWindow()
 
-	appState.ipcDisposer = setupIpcHandlers(appState.mainWindow, {
-		get: () => appState.closeWindowBehavior,
-		set: setCloseWindowBehavior,
-	})
+	appState.ipcDisposer = setupIpcHandlers(appState.mainWindow)
 
 	setUpdaterWindow(appState.mainWindow)
 	void initDesktopLyricWindow()
@@ -645,18 +611,15 @@ app.on("activate", () => {
 	recreateWindow()
 })
 
-// 所有窗口关闭事件
+// 所有窗口关闭事件：主窗口关闭即完整退出（macOS 不再保留后台进程）
 app.on("window-all-closed", () => {
-	if (process.platform !== "darwin") {
-		app.quit()
-	}
+	app.quit()
 })
 
 // 应用退出前事件：
 // cleanup 型工作（IPC 卸载、扫描 Worker 终止、托盘销毁、数据库关闭）在任何退出路径都执行一次；
 // 仅"等待后端子进程退出"保留 preventDefault + 异步 quit 的模式
 app.on("before-quit", (event: Electron.Event) => {
-	isQuitting = true
 	cleanup()
 
 	const backendManaged = !!process.env.LLMUSIC_BACKEND_MANAGED

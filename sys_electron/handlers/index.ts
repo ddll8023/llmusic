@@ -1,7 +1,7 @@
 import { registerIPC, unregisterAll } from "../utils/ipc/ipcWrapper"
 
 // 系统相关处理器
-import { createWindowHandlers, type CloseBehaviorAccessor } from "./system/windowHandlers"
+import { createWindowHandlers } from "./system/windowHandlers"
 import { createDesktopLyricHandlers } from "./system/desktopLyricHandlers"
 import { createUpdateHandlers } from "./system/updateHandlers"
 
@@ -25,15 +25,12 @@ import { createDownloadHandlers } from "./download/downloadHandlers"
 import type { IpcHandlerModule } from "../types"
 
 /**
- * setupIpcHandlers(mainWindow, closeBehavior)
+ * setupIpcHandlers(mainWindow)
  * 调用后注册所有 IPC 处理，并返回一个 disposer() 便于在应用退出时卸载
  */
-function setupIpcHandlers(
-	mainWindow: Electron.BrowserWindow,
-	closeBehavior: CloseBehaviorAccessor
-): () => void {
+function setupIpcHandlers(mainWindow: Electron.BrowserWindow): () => void {
 	const modules: IpcHandlerModule[] = [
-		createWindowHandlers(mainWindow, closeBehavior),
+		createWindowHandlers(mainWindow),
 		createScanHandlers(mainWindow),
 		createSongHandlers(),
 		createCoverHandlers(),

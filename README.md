@@ -54,7 +54,7 @@ llmusic/
 ├── 规范文档/         # 开发规范文档
 ├── doc/              # 项目说明文档
 ├── release/          # 打包产物输出
-├── start-dev.bat     # 一键全栈开发启动
+├── scripts/          # 开发启动脚本（start-dev.sh / start-dev.cmd）
 ├── build.bat         # 一键打包脚本
 ├── CLAUDE.md         # AI 开发指南
 ├── README.md
@@ -87,7 +87,11 @@ uv sync --directory backend
 ### 一键全栈开发（推荐）
 
 ```bash
-start-dev.bat
+# macOS
+./scripts/start-dev.sh
+
+# Windows
+scripts\start-dev.cmd
 ```
 
 或

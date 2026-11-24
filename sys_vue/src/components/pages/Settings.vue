@@ -180,17 +180,6 @@ const setLyricsAnimation = (style: any) => {
   uiStore.setLyricsAnimationStyle(style);
 };
 
-// 设置窗口关闭行为
-const setCloseBehavior = async (behavior: any) => {
-  const result = await uiStore.setCloseBehavior(behavior);
-  if (!result) {
-    infoModalTitle.value = "设置失败";
-    infoModalMessage.value = "无法设置窗口关闭行为";
-    showInfoModal.value = true;
-  }
-};
-
-
 // --- 登录相关 Actions ---
 const handleOpenLoginModal = () => {
   authStore.resetQRState();
@@ -475,24 +464,6 @@ function togglePlatformVisibility(platformId: string) {
       </div>
       <div class="text-[10px] text-content-secondary -mt-2 pb-4 leading-normal max-md:mt-0 max-md:pb-3">
         开启后在侧边栏显示开发者日志入口，用于查看操作日志。
-      </div>
-
-      <div class="flex justify-between items-center py-3 max-md:flex-col max-md:items-start max-md:gap-2">
-        <span class="text-xs text-content-base max-md:text-[10px]">窗口关闭行为</span>
-        <div>
-          <CustomSelect
-            :model-value="uiStore.closeBehavior"
-            :options="[
-              { value: 'exit', label: '退出应用' },
-              { value: 'minimize', label: '最小化到托盘' }
-            ]"
-            @change="setCloseBehavior"
-            @update:model-value="setCloseBehavior"
-          />
-        </div>
-      </div>
-      <div class="text-[10px] text-content-secondary -mt-2 pb-4 leading-normal max-md:mt-0 max-md:pb-3">
-        选择点击窗口关闭按钮时的行为：完全退出应用或最小化到系统托盘。最小化后可通过点击托盘图标恢复窗口。
       </div>
     </div>
 

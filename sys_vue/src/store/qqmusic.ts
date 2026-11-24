@@ -232,24 +232,14 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
       if (seq !== loadSeq) return
       if (getCurrentUserKey() !== userKey) return
 
-      // 批量获取播放 URL
-      const songsNeedUrl = songs.filter((s) => !s.songUrl?.url)
-      const mids = songsNeedUrl.map((s) => s.songMid).filter(Boolean)
-      if (mids.length > 0) {
-        try {
-          const urlRes = await getSongUrls(String(Date.now()), mids)
-          const urlList = urlRes.data.result || []
-          songsNeedUrl.forEach((song, idx) => {
-            if (urlList[idx]) {
-              song.songUrl = { url: urlList[idx].url, urlType: urlList[idx].urlType || 'mp3' }
-            }
-          })
-        } catch {
-          // URL 获取失败不阻塞
-        }
-      }
-
-      if (seq !== loadSeq || getCurrentUserKey() !== userKey) return
+      // 先渲染歌单，播放链接随后异步补齐，不阻塞首屏
+      currentPlaylistId.value = playlistId
+      playlistCache.value.set(playlistId, { songs, total })
+      currentPlaylistSongs.value = songs
+      currentPlaylistTotal.value = total
+      currentPlaylistLoading.value = false
+      isRefreshing.value = false
+      void refreshPlaylistUrls(playlistId, songs)
 
       // 持久化只存歌单元数据，不存易失效的播放 URL
       try {
@@ -262,13 +252,6 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
       } catch (e) {
         console.error('保存 QQ 歌单缓存失败:', e)
       }
-
-      if (seq !== loadSeq || getCurrentUserKey() !== userKey) return
-
-      playlistCache.value.set(playlistId, { songs, total })
-      currentPlaylistSongs.value = songs
-      currentPlaylistTotal.value = total
-      isRefreshing.value = false
     } catch (e) {
       if (seq !== loadSeq || getCurrentUserKey() !== userKey) return
       currentPlaylistSongs.value = []
