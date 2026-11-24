@@ -112,7 +112,7 @@ async def get_songlist_detail(songlist_id, page, page_size, request_id=""):
 
 
 async def get_songlist_detail_all(songlist_id, request_id=""):
-    """获取歌单全部歌曲（自动迭代所有页码，一次性返回）"""
+    """获取歌单全部歌曲（自动迭代所有页码，一次性返回元数据，播放链接由前端异步补齐）"""
     client = await get_client()
 
     logger.info(f"开始获取歌单全部歌曲: songlist_id={songlist_id}")
@@ -142,23 +142,7 @@ async def get_songlist_detail_all(songlist_id, request_id=""):
         logger.error(f"获取歌单全部歌曲失败: songlist_id={songlist_id}", exc_info=True)
         raise ServiceException(ErrorCode.AI_SERVICE_ERROR, "服务调用失败，请稍后重试")
 
-    # 一次性批量获取所有歌曲的播放 URL，按 mid 映射回填
-    mids = [s.songMid for s in all_songs if s.songMid]
-    if mids:
-        try:
-            url_items = await get_song_url_list_v2(mids, request_id)
-            url_list = url_items.result if url_items and url_items.result else []
-            url_by_mid = {mid: item for mid, item in zip(mids, url_list)}
-            for song in all_songs:
-                url_item = url_by_mid.get(song.songMid)
-                if url_item and url_item.url:
-                    song.songUrl = SongUrlInfo(
-                        url=url_item.url,
-                        urlType=url_item.urlType or "mp3",
-                    )
-        except Exception:
-            logger.warning(f"批量获取歌单歌曲 URL 失败: songlist_id={songlist_id}")
-
+    # 播放 URL 不随列表同步返回，由前端经 /song/song-url 渐进补齐，避免首屏等待全量链接
     return PlaylistSongsResponse(
         result=all_songs,
         total=total or len(all_songs),

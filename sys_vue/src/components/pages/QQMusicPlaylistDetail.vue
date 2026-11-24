@@ -2,7 +2,7 @@
 /**
  * QQMusicPlaylistDetail
  * QQ 音乐歌单详情页面：展示歌单歌曲列表，支持搜索/播放全部/试听/下载/批量下载
- * 依赖组件：ContentHeader, BaseSongTable, FAIcon, LoadingSpinner
+ * 依赖组件：ContentHeader, BaseSongTable, BatchDownloadDialog, FAIcon, LoadingSpinner, CustomButton
  */
 import { ref, watch, computed } from 'vue';
 import { useQqmusicStore } from '../../store/qqmusic';
@@ -152,7 +152,7 @@ const headerActions = computed(() => [
     label: '播放全部',
     icon: 'play',
     type: 'primary' as const,
-    disabled: filteredSongs.value.length === 0,
+    disabled: !filteredSongs.value.some((s) => s.songUrl?.url),
   },
   {
     key: 'refresh',
@@ -205,7 +205,6 @@ function handleActionClick(key: string) {
       <BaseSongTable
         mode="online"
         :songs="filteredSongs"
-        :loading="qqmusicStore.currentPlaylistLoading && qqmusicStore.currentPlaylistSongs.length > 0"
         :downloading-ids="qqmusicStore.downloadingIds"
         :show-cover="true"
         :show-format="true"

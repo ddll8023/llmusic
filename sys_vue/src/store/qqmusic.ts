@@ -12,6 +12,9 @@ interface PlaylistCacheEntry {
 
 const PLAYLIST_CACHE_VERSION = 1
 const PLAYLIST_CACHE_TTL_MS = 10 * 60 * 1000
+// 播放链接回填：每批 50 首（与上游可接受批次一致），最多 2 批并发
+const SONG_URL_CHUNK_SIZE = 50
+const SONG_URL_CONCURRENCY = 2
 
 export const useQqmusicStore = defineStore('qqmusic', () => {
   // ========== 用户创建的歌单 ==========
@@ -24,6 +27,8 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
   const playlistCache = ref(new Map<number, PlaylistCacheEntry>())
   // 歌单加载代次，防止旧响应覆盖新歌单
   let loadSeq = 0
+  // 播放链接回填代次，切换歌单或重新回填时作废旧批次
+  let urlFetchSeq = 0
 
   function getCurrentUserKey(): string {
     const auth = useAuthStore()
@@ -106,31 +111,51 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
   const { downloadingIds, batchProgress, downloadSong, batchDownload, retryFailed } = useDownloadManager()
 
   function setCurrentPlaylistId(id: number | null) {
+    // 使仍在进行的播放链接回填失效，避免旧歌单结果写回
+    urlFetchSeq++
     currentPlaylistId.value = id
     currentPlaylistSongs.value = []
     currentPlaylistTotal.value = 0
     loadingError.value = ''
   }
 
+  /** 播放链接渐进回填：小批并发请求，每批返回即写入并刷新对应行 */
   async function refreshPlaylistUrls(playlistId: number, songs: OnlineSong[]) {
-    const songsNeedUrl = songs.filter((s) => !s.songUrl?.url)
-    const mids = songsNeedUrl.map((s) => s.songMid).filter(Boolean)
-    if (mids.length === 0) return
+    const targets = songs.filter((s) => s.songMid && !s.songUrl?.url)
+    if (targets.length === 0) return
 
-    try {
-      const urlRes = await getSongUrls(String(Date.now()), mids)
-      const urlList = urlRes.data.result || []
-      songsNeedUrl.forEach((song, idx) => {
-        if (urlList[idx]) {
-          song.songUrl = { url: urlList[idx].url, urlType: urlList[idx].urlType || 'mp3' }
-        }
-      })
-      if (currentPlaylistId.value === playlistId) {
-        currentPlaylistSongs.value = [...songs]
-      }
-    } catch {
-      // URL 获取失败不阻塞歌单展示
+    const seq = ++urlFetchSeq
+    const chunks: OnlineSong[][] = []
+    for (let i = 0; i < targets.length; i += SONG_URL_CHUNK_SIZE) {
+      chunks.push(targets.slice(i, i + SONG_URL_CHUNK_SIZE))
     }
+
+    let cursor = 0
+    const worker = async () => {
+      while (cursor < chunks.length) {
+        const chunk = chunks[cursor++]
+        if (seq !== urlFetchSeq || currentPlaylistId.value !== playlistId) return
+        const mids = chunk.map((s) => s.songMid).filter((mid): mid is string => Boolean(mid))
+        if (mids.length === 0) continue
+        try {
+          const urlRes = await getSongUrls(String(Date.now()), mids)
+          // 等待期间可能已切换歌单或开始新一轮回填，丢弃过期结果
+          if (seq !== urlFetchSeq || currentPlaylistId.value !== playlistId) return
+          const urlList = urlRes.data.result || []
+          chunk.forEach((song, idx) => {
+            if (urlList[idx]?.url) {
+              song.songUrl = { url: urlList[idx].url, urlType: urlList[idx].urlType || 'mp3' }
+            }
+          })
+          // 重新赋值数组触发虚拟列表更新，让本批歌曲的播放/下载按钮立即可用
+          currentPlaylistSongs.value = [...songs]
+        } catch {
+          // 单批失败不影响其他批次，未回填的行保持禁用
+        }
+      }
+    }
+
+    await Promise.all(Array.from({ length: Math.min(SONG_URL_CONCURRENCY, chunks.length) }, worker))
   }
 
   async function checkPlaylistRemoteConsistency(
@@ -182,6 +207,8 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
         currentPlaylistId.value = playlistId
         currentPlaylistSongs.value = cached.songs
         currentPlaylistTotal.value = cached.total
+        // 上次回填可能因切换歌单中断，这里补齐剩余播放链接
+        void refreshPlaylistUrls(playlistId, cached.songs)
         return
       }
 
@@ -220,9 +247,25 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
       let total = 0
 
       if (playlistId === likedPlaylistId.value) {
-        const res = await getUserLikedSongs(1, 100)
-        songs = res.data.result || []
-        total = res.data.total || 0
+        const likedPageSize = 100
+        const first = await getUserLikedSongs(1, likedPageSize)
+        songs = first.data.result || []
+        total = first.data.total || 0
+        // “我喜欢”接口分页返回，按 total 持续拉取，避免大歌单只加载首批被截断
+        const seenMids = new Set(songs.map((s) => s.songMid).filter((mid): mid is string => Boolean(mid)))
+        const maxPage = Math.ceil(total / likedPageSize) + 1
+        for (let page = 2; songs.length < total && page <= maxPage; page++) {
+          if (seq !== loadSeq || getCurrentUserKey() !== userKey) return
+          const next = await getUserLikedSongs(page, likedPageSize)
+          const batch = next.data.result || []
+          const fresh = batch.filter((s) => s.songMid && !seenMids.has(s.songMid))
+          // 没有新歌曲说明分页已到尽头或接口重复返回，停止避免死循环
+          if (fresh.length === 0) break
+          fresh.forEach((s) => {
+            if (s.songMid) seenMids.add(s.songMid)
+          })
+          songs.push(...fresh)
+        }
       } else {
         const res = await getPlaylistSongsAll(playlistId)
         songs = res.data.result || []
