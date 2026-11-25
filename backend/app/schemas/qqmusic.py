@@ -9,7 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class QMPlaylistItem(BaseModel):
     """QQ 音乐用户歌单项"""
-    id: int = Field(default=0, description="歌单 ID")
+    id: int = Field(default=0, description="歌单 ID（收藏时作为 tid）")
+    dirid: int = Field(default=0, description="歌单目录 ID（收藏接口使用）")
     title: str = Field(default="", description="歌单标题")
     coverUrl: str = Field(default="", description="歌单封面 URL")
     songCount: int = Field(default=0, description="歌曲数量")
@@ -94,6 +95,19 @@ class SongDownloadBundleRequest(BaseModel):
     songMid: str = Field(..., description="歌曲 MID")
 
 
+class FmDislikeRequest(BaseModel):
+    """私人FM 不喜欢当前歌曲请求"""
+    songId: int = Field(..., description="歌曲 ID")
+
+
+class AddSongToPlaylistRequest(BaseModel):
+    """收藏歌曲到指定歌单请求"""
+    playlistId: int = Field(..., description="歌单目录 ID")
+    tid: int = Field(default=0, description="歌单 tid，取用户歌单列表中的 id")
+    songId: int = Field(..., description="歌曲 ID")
+    songType: int = Field(default=0, description="歌曲类型，取推荐结果中的 songType")
+
+
 # ========== 响应类（Response）==========
 
 
@@ -125,6 +139,16 @@ class SearchResponse(BaseModel):
     requestId: str = Field(default="", description="请求 ID")
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class FmSongItem(SongItem):
+    """私人FM 歌曲项，额外携带收藏/不喜欢所需的歌曲类型"""
+    songType: int = Field(default=0, description="歌曲类型，用于收藏与不喜欢接口")
+
+
+class FmTracksResponse(BaseModel):
+    """私人FM 单批推荐结果"""
+    result: list[FmSongItem] = Field(default_factory=list, description="推荐歌曲列表")
 
 
 class AlbumImgResponse(BaseModel):

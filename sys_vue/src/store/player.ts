@@ -639,6 +639,21 @@ export const usePlayerStore = defineStore('player', {
 			})
 		},
 
+		/** 向在线播放队列追加一批歌曲（私人FM 续流用），不打乱当前播放位置 */
+		appendOnlineQueue(items: OnlineSongInfo[]) {
+			if (items.length === 0) return
+
+			const startIndex = this.onlinePlayQueue.length
+			this.onlinePlayQueue.push(...items)
+
+			if (this.playMode === PlayMode.RANDOM) {
+				const appended = items.map((_, offset) => startIndex + offset)
+				this.onlineShuffleQueue.push(...shuffleArray(appended))
+			}
+
+			this.savePlayerState()
+		},
+
 		_generateOnlineShuffleQueue() {
 			if (this.onlinePlayQueue.length === 0) {
 				this.onlineShuffleQueue = []

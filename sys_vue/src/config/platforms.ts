@@ -34,7 +34,9 @@ export const musicPlatforms: MusicPlatform[] = [
     name: 'QQ音乐',
     icon: 'qq',
     requireLogin: true,
-    navItems: [],
+    navItems: [
+      { id: 'fm', label: '私人FM', icon: 'headphones', view: 'qq-fm' },
+    ],
   },
   // 新增平台只需在此注册：
   // {

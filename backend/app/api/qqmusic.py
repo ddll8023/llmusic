@@ -1,4 +1,4 @@
-"""QQ音乐 API 路由——歌曲搜索、登录认证、用户歌单"""
+"""QQ音乐 API 路由——歌曲搜索、私人FM、歌单收藏、登录认证、用户歌单"""
 from fastapi import APIRouter
 
 from app.schemas import auth as schemas_auth
@@ -67,6 +67,22 @@ async def search_by_keyword(req: schemas_qqmusic.KeywordSearchRequest):
     return success(data=result)
 
 
+# ========== 私人FM ==========
+
+
+@router.post("/recommend/fm/tracks", response_model=ApiResponse[schemas_qqmusic.FmTracksResponse])
+async def get_fm_tracks():
+    """获取私人FM 推荐歌曲（单次 5 首）"""
+    return success(data=await services_qqmusic.get_fm_tracks())
+
+
+@router.post("/recommend/fm/dislike", response_model=ApiResponse)
+async def dislike_fm_song(req: schemas_qqmusic.FmDislikeRequest):
+    """将私人FM 当前歌曲标记为不喜欢"""
+    await services_qqmusic.dislike_fm_song(req.songId)
+    return success(message="已标记为不喜欢")
+
+
 # ========== 用户数据 ==========
 
 
@@ -103,6 +119,13 @@ async def get_playlist_songs_all(playlist_id: int, req: schemas_qqmusic.Playlist
     """获取 QQ 音乐歌单内的全部歌曲（自动迭代所有页码，一次性返回）"""
     result = await services_qqmusic.get_songlist_detail_all(playlist_id, request_id=req.requestId)
     return success(data=result)
+
+
+@router.post("/playlist/add-song", response_model=ApiResponse)
+async def add_song_to_playlist(req: schemas_qqmusic.AddSongToPlaylistRequest):
+    """收藏歌曲到指定歌单（“我喜欢的音乐”传 playlistId=201）"""
+    await services_qqmusic.add_song_to_playlist(req.playlistId, req.tid, req.songId, req.songType)
+    return success(message="收藏成功")
 
 
 # ========== 登录认证 ==========

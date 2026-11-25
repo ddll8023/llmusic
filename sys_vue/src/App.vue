@@ -14,6 +14,7 @@ import GlobalScanProgress from './components/system/GlobalScanProgress.vue';
 import LyricPage from './components/pages/LyricPage.vue';
 import DiscoverMusic from './components/pages/DiscoverMusic.vue';
 import QQMusicPlaylistDetail from './components/pages/QQMusicPlaylistDetail.vue';
+import FmPage from './components/pages/FmPage.vue';
 import ToastContainer from './components/custom/ToastContainer.vue';
 import { useUiStore } from './store/ui';
 import { usePlaylistStore } from './store/playlist';
@@ -198,6 +199,7 @@ onUnmounted(() => {
                 <PlaylistContent v-else-if="uiStore.currentView === 'playlist'"
                     :navigate-to-main="() => uiStore.setView('main')" />
                 <QQMusicPlaylistDetail v-else-if="uiStore.currentView === 'qq-playlist-detail'" />
+                <FmPage v-else-if="uiStore.currentView === 'qq-fm'" />
             </main>
         </div>
         <div class="playlist-container" :class="{ 'is-visible': uiStore.isPlaylistVisible }">

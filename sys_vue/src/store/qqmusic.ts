@@ -10,7 +10,7 @@ interface PlaylistCacheEntry {
   total: number
 }
 
-const PLAYLIST_CACHE_VERSION = 1
+const PLAYLIST_CACHE_VERSION = 2
 // 歌单元数据缓存 24 小时；播放链接按需获取，不落盘
 const PLAYLIST_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 
@@ -292,6 +292,23 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
     await loadAllPlaylistSongs(playlistId, { force: true })
   }
 
+  /**
+   * 使指定歌单的本地缓存失效（远端写入后调用）
+   * 正在查看该歌单时后台静默刷新，避免继续展示旧曲目与旧数量
+   */
+  async function invalidatePlaylistCache(playlistId: number) {
+    playlistCache.value.delete(playlistId)
+    const userKey = getCurrentUserKey()
+    try {
+      await window.electronAPI.deleteQQPlaylistCache({ userKey, playlistId })
+    } catch (e) {
+      console.error('删除 QQ 歌单缓存失败:', e)
+    }
+    if (currentPlaylistId.value === playlistId) {
+      void loadAllPlaylistSongs(playlistId, { force: true, silent: true })
+    }
+  }
+
   async function clearAllCache(userKey?: string) {
     playlistCache.value.clear()
     userPlaylists.value = []
@@ -333,6 +350,7 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
     setCurrentPlaylistId,
     loadAllPlaylistSongs,
     refreshPlaylistSongs,
+    invalidatePlaylistCache,
     clearAllCache,
     downloadSong,
     batchDownload,

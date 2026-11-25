@@ -1,4 +1,4 @@
-"""QQ音乐业务服务——歌曲搜索、用户歌单、歌曲链接"""
+"""QQ音乐业务服务——歌曲搜索、私人FM、歌单收藏、用户歌单、歌曲链接"""
 import asyncio
 from dataclasses import replace
 from urllib.parse import parse_qs, urlparse
@@ -15,6 +15,8 @@ from app.schemas.common import ErrorCode
 from app.schemas.qqmusic import (
     AlbumImgResponse,
     AlbumInfo,
+    FmSongItem,
+    FmTracksResponse,
     LikedSongsResponse,
     PlaylistSongsResponse,
     QMPlaylistItem,
@@ -235,6 +237,7 @@ async def get_user_playlists():
     playlists = [
         QMPlaylistItem(
             id=pl.id,
+            dirid=pl.dirid,
             title=pl.title,
             coverUrl=ensure_https(pl.picurl),
             songCount=pl.songnum,
@@ -268,6 +271,85 @@ async def get_user_liked_songs(page=1, page_size=20):
 
     items = [_build_songlist_item(song) for song in result.songs]
     return LikedSongsResponse(result=items, total=result.total)
+
+
+async def get_fm_tracks():
+    """获取私人FM 推荐歌曲
+
+    SDK 只提供“猜你喜欢”电台接口，单次返回 5 首且无分页参数；
+    连续取流由前端按批追加并对 songMid 去重。
+    """
+    credential = get_credential()
+
+    if not credential.musicid:
+        raise ServiceException(ErrorCode.NOT_LOGGED_IN, "请先登录")
+
+    client = await get_client()
+
+    try:
+        result = await client.execute(client.recommend.get_guess_recommend())
+    except ServiceException:
+        raise
+    except (CredentialExpiredError, CredentialInvalidError, RatelimitedError) as exc:
+        raise _convert_credential_error(exc) from exc
+    except Exception:
+        logger.error("获取私人FM推荐失败", exc_info=True)
+        raise ServiceException(ErrorCode.AI_SERVICE_ERROR, "服务调用失败，请稍后重试")
+
+    return FmTracksResponse(result=[_build_fm_item(song) for song in result.songs])
+
+
+async def add_song_to_playlist(playlist_id, tid, song_id, song_type):
+    """收藏歌曲到指定歌单（“我喜欢的音乐”传 dirid=201）"""
+    credential = get_credential()
+
+    if not credential.musicid:
+        raise ServiceException(ErrorCode.NOT_LOGGED_IN, "请先登录")
+
+    client = await get_client()
+
+    try:
+        succeeded = await client.songlist.add_songs(
+            dirid=playlist_id,
+            song_info=[(song_id, song_type)],
+            tid=tid,
+        )
+    except ServiceException:
+        raise
+    except (CredentialExpiredError, CredentialInvalidError, RatelimitedError) as exc:
+        raise _convert_credential_error(exc) from exc
+    except Exception:
+        logger.error(
+            f"收藏歌曲到歌单失败: playlist_id={playlist_id} song_id={song_id}",
+            exc_info=True,
+        )
+        raise ServiceException(ErrorCode.AI_SERVICE_ERROR, "收藏失败，请稍后重试")
+
+    if not succeeded:
+        raise ServiceException(ErrorCode.AI_SERVICE_ERROR, "收藏失败，请稍后重试")
+
+
+async def dislike_fm_song(song_id):
+    """将私人FM 当前歌曲标记为不喜欢"""
+    credential = get_credential()
+
+    if not credential.musicid:
+        raise ServiceException(ErrorCode.NOT_LOGGED_IN, "请先登录")
+
+    client = await get_client()
+
+    try:
+        succeeded = await client.user.add_dislike(1, [song_id])
+    except ServiceException:
+        raise
+    except (CredentialExpiredError, CredentialInvalidError, RatelimitedError) as exc:
+        raise _convert_credential_error(exc) from exc
+    except Exception:
+        logger.error(f"标记私人FM歌曲不喜欢失败: song_id={song_id}", exc_info=True)
+        raise ServiceException(ErrorCode.AI_SERVICE_ERROR, "操作失败，请稍后重试")
+
+    if not succeeded:
+        raise ServiceException(ErrorCode.AI_SERVICE_ERROR, "操作失败，请稍后重试")
 
 
 async def get_song_download_bundle(song_mid, request_id=""):
@@ -523,6 +605,23 @@ def _build_songlist_item(song):
     return SongItem(
         songId=song.id,
         songMid=song.mid,
+        songName=song.title,
+        singer=_build_singer(song),
+        genre="",
+        lan="",
+        createTime=song.time_public,
+        album=AlbumInfo(**_build_album_info(song)),
+        duration=_format_duration(song.interval),
+        songUrl=None,
+    )
+
+
+def _build_fm_item(song):
+    """构建私人FM 歌曲结果，附带收藏/不喜欢所需的歌曲类型"""
+    return FmSongItem(
+        songId=song.id,
+        songMid=song.mid,
+        songType=song.type,
         songName=song.title,
         singer=_build_singer(song),
         genre="",

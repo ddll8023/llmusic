@@ -167,6 +167,42 @@ export function getPlaylistSongs(playlistId: number, page: number, pageSize: num
   })
 }
 
+// ========== 私人FM ==========
+
+/** 私人FM 歌曲，songType 用于收藏与不喜欢接口 */
+export interface FmSong {
+  songId: number
+  songMid: string
+  songType: number
+  songName: string
+  singer: string
+  duration?: string
+  album?: {
+    albumName?: string
+    albumMid?: string
+    albumCoverUrl?: string
+  }
+}
+
+export interface FmTracksData {
+  result: FmSong[]
+}
+
+/** 获取一批私人FM 推荐（后端单次返回 5 首） */
+export function getFmTracks() {
+  return post<FmTracksData>('/recommend/fm/tracks')
+}
+
+/** 收藏歌曲到指定歌单（“我喜欢的音乐”传 playlistId=201） */
+export function addSongToPlaylist(playlistId: number, tid: number, songId: number, songType: number) {
+  return post<null>('/playlist/add-song', { playlistId, tid, songId, songType })
+}
+
+/** 标记当前歌曲为不喜欢 */
+export function dislikeFmSong(songId: number) {
+  return post<null>('/recommend/fm/dislike', { songId })
+}
+
 // ========== 下载元数据 ==========
 
 /** 获取歌曲下载元数据包（详情+封面+歌词+下载链接） */

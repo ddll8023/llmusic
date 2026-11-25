@@ -153,6 +153,8 @@ export interface ScanProgress {
 /** QQ 音乐用户歌单项 */
 export interface QMPlaylistItem {
   id: number
+  /** 歌单目录 ID，收藏歌曲时使用 */
+  dirid: number
   title: string
   coverUrl: string
   songCount: number
