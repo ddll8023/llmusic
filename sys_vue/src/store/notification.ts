@@ -5,7 +5,7 @@
  */
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { ApiError } from '@/api/qqmusic'
+import { ApiError } from '@/api/client'
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning'
 

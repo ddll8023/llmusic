@@ -27,7 +27,6 @@ sys_electron/dist-ts
 sys_electron/release
 
 *.sh
-!scripts/start-dev.sh
 
 测试数据
 

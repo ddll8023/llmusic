@@ -2,29 +2,14 @@
  * QQ 音乐 API（统一入口）
  * 涵盖歌曲搜索、登录认证、用户歌单等所有 QQ 音乐相关接口
  */
-import axios from 'axios'
-import type { AxiosInstance } from 'axios'
 import type { ApiResponse, OnlineSong, QMPlaylistItem, SongDownloadBundle } from '@/types'
+import { ApiError, createApiClient } from './client'
 
-const qqmusicClient: AxiosInstance = axios.create({
-  baseURL: `${__BACKEND_BASE_URL__}/api/v1/qqmusic`,
-  timeout: 300000,
-  headers: { 'Content-Type': 'application/json' },
-})
+const qqmusicClient = createApiClient('/api/v1/qqmusic', 300000)
 
 // 后端错误码：凭证失效相关
 const CODE_NOT_LOGGED_IN = 2001
 const CODE_TOKEN_EXPIRED = 2002
-
-/** 业务错误：携带后端错误码，供调用方按 code 分流处理 */
-export class ApiError extends Error {
-  code: number
-  constructor(code: number, message: string) {
-    super(message)
-    this.name = 'ApiError'
-    this.code = code
-  }
-}
 
 qqmusicClient.interceptors.response.use(
   async (response) => {

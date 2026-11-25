@@ -202,7 +202,7 @@ function handleActionClick(key: string) {
       class="flex flex-col items-center justify-center flex-1 text-content-secondary gap-3">
       <FAIcon name="exclamation-circle" size="xl" color="danger" />
       <p>{{ qqmusicStore.loadingError }}</p>
-      <button class="px-3 py-1.5 text-sm bg-surface-overlay rounded hover:bg-surface-elevated transition-colors" @click="handleRefresh">重试</button>
+      <CustomButton type="secondary" size="small" @click="handleRefresh">重试</CustomButton>
     </div>
 
     <!-- 歌曲表格 -->

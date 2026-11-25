@@ -129,11 +129,66 @@ const handleDocumentClick = (event: MouseEvent) => {
 	if (props.show && menuRef.value && !menuRef.value.contains(event.target as Node)) emit('close')
 }
 
+/** 当前可见的菜单项（含已展开的子菜单项） */
+function getMenuItems(): HTMLElement[] {
+	if (!menuRef.value) return []
+	return Array.from(menuRef.value.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+}
+
+function focusMenuItem(index: number): void {
+	const items = getMenuItems()
+	if (!items.length) return
+	const target = items[Math.max(0, Math.min(index, items.length - 1))]
+	target?.focus()
+}
+
+/** 菜单键盘导航：↑↓ 循环、Home/End 跳转、Esc 关闭 */
+function handleKeydown(event: KeyboardEvent): void {
+	const items = getMenuItems()
+	if (!items.length) return
+	const current = items.indexOf(document.activeElement as HTMLElement)
+	switch (event.key) {
+		case 'Escape':
+			event.preventDefault()
+			emit('close')
+			break
+		case 'ArrowDown':
+			event.preventDefault()
+			focusMenuItem(current < 0 ? 0 : (current + 1) % items.length)
+			break
+		case 'ArrowUp':
+			event.preventDefault()
+			focusMenuItem(current <= 0 ? items.length - 1 : current - 1)
+			break
+		case 'Home':
+			event.preventDefault()
+			focusMenuItem(0)
+			break
+		case 'End':
+			event.preventDefault()
+			focusMenuItem(items.length - 1)
+			break
+	}
+}
+
+let lastFocused: HTMLElement | null = null
+
 watch(
 	() => props.show,
 	(v) => {
-		if (!v) showPlaylistSubmenu.value = false
-		else nextTick(recomputePos)
+		if (!v) {
+			showPlaylistSubmenu.value = false
+			lastFocused?.focus?.()
+			lastFocused = null
+			return
+		}
+		lastFocused = document.activeElement as HTMLElement | null
+		nextTick(async () => {
+			recomputePos()
+			// 等待定位样式生效后再聚焦，避免聚焦到 display:none 的菜单
+			await nextTick()
+			focusMenuItem(0)
+		})
 	}
 )
 
@@ -142,6 +197,8 @@ onMounted(async () => {
 	if (props.show) {
 		await nextTick()
 		recomputePos()
+		await nextTick()
+		focusMenuItem(0)
 	}
 })
 onUnmounted(() => {
@@ -151,9 +208,9 @@ onUnmounted(() => {
 
 <template>
 	<Transition name="context-menu">
-		<div v-if="show" ref="menuRef" role="menu"
+		<div v-if="show" ref="menuRef" role="menu" tabindex="-1"
 			class="fixed z-[250] min-w-[200px] max-w-[250px] bg-surface-overlay rounded shadow-custom-hover overflow-hidden select-none border border-surface-overlay max-md:min-w-[180px] max-md:max-w-[220px]"
-			:style="stylePos || { display: 'none' }" @click.stop>
+			:style="stylePos || { display: 'none' }" @click.stop @keydown="handleKeydown">
 		<div v-if="props.song" class="p-3 bg-surface-elevated border-b border-surface-overlay">
 			<div class="overflow-hidden">
 				<div class="font-medium text-sm text-content-base truncate">{{ props.song.title || '未知歌曲' }}</div>

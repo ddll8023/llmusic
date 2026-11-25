@@ -29,6 +29,7 @@ import FAIcon from '../common/FAIcon.vue'
 import ContextMenu from '../common/ContextMenu.vue'
 import CustomButton from '../custom/CustomButton.vue'
 import CustomCheckbox from '../custom/CustomCheckbox.vue'
+import CustomModal from '../custom/CustomModal.vue'
 import LoadingSpinner from '../custom/LoadingSpinner.vue'
 
 type TableMode = 'local' | 'online'
@@ -379,14 +380,31 @@ const contextMenu = reactive({
   song: null as Song | null,
 })
 
-function handleContextMenu(event: MouseEvent, song: SongItem): void {
+function openContextMenuAt(x: number, y: number, song: SongItem): void {
   if (!props.contextMenuType) return
-  event.preventDefault()
   contextMenu.show = true
-  contextMenu.x = event.clientX
-  contextMenu.y = event.clientY
+  contextMenu.x = x
+  contextMenu.y = y
   // 右键菜单仅在 local 模式启用，行数据即本地 Song
   contextMenu.song = song as Song
+}
+
+function handleContextMenu(event: MouseEvent, song: SongItem): void {
+  event.preventDefault()
+  openContextMenuAt(event.clientX, event.clientY, song)
+}
+
+/** 键盘唤起右键菜单（Shift+F10 / 菜单键），以行为锚点在行首附近展开 */
+function handleContextMenuKey(event: KeyboardEvent, song: SongItem): void {
+  event.preventDefault()
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  openContextMenuAt(rect.left + 24, Math.min(rect.top + 8, window.innerHeight - 220), song)
+}
+
+function handleRowKeydown(event: KeyboardEvent, song: SongItem): void {
+  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    handleContextMenuKey(event, song)
+  }
 }
 
 function closeContextMenu(): void {
@@ -633,6 +651,7 @@ defineExpose({
             @dblclick="handlePlaySong(row.song)"
             @keydown.enter.prevent="handlePlaySong(row.song)"
             @keydown.space.prevent="handlePlaySong(row.song)"
+            @keydown="handleRowKeydown($event, row.song)"
             @mouseenter="hoveredSongId = row.rid"
             @mouseleave="hoveredSongId = null"
             @contextmenu="handleContextMenu($event, row.song)">
@@ -718,7 +737,7 @@ defineExpose({
             :style="gridTemplateStyle"
             :data-song-id="row.rid"
             role="button" tabindex="0" :aria-label="`${getTitle(row.song)} - ${getArtist(row.song)}`"
-            @click="handleRowClick(row.song)"
+            @dblclick="handleRowClick(row.song)"
             @keydown.enter.prevent="handleRowClick(row.song)"
             @keydown.space.prevent="handleRowClick(row.song)">
 
@@ -766,16 +785,14 @@ defineExpose({
             <!-- 操作列：播放 / 下载 -->
             <div v-if="showAction" class="flex items-center justify-center gap-1" @click.stop>
               <button
-                class="w-[26px] h-[26px] inline-flex items-center justify-center cursor-pointer select-none disabled:opacity-30 disabled:cursor-not-allowed hover:brightness-125 transition-[filter,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/40"
-                style="color:#4caf50"
+                class="w-[26px] h-[26px] inline-flex items-center justify-center cursor-pointer select-none disabled:opacity-30 disabled:cursor-not-allowed hover:brightness-125 transition-[filter,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/40 text-accent-green"
                 :title="unifyActions ? '播放' : '试听'"
                 :aria-label="unifyActions ? '播放' : '试听'"
                 @click="handlePlaySong(row.song)">
                 <FAIcon name="play" size="small" color="current" />
               </button>
               <button
-                class="w-[26px] h-[26px] inline-flex items-center justify-center cursor-pointer select-none disabled:opacity-30 disabled:cursor-not-allowed hover:brightness-125 transition-[filter,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/40"
-                style="color:#4caf50"
+                class="w-[26px] h-[26px] inline-flex items-center justify-center cursor-pointer select-none disabled:opacity-30 disabled:cursor-not-allowed hover:brightness-125 transition-[filter,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/40 text-accent-green"
                 :disabled="officialDisabled || isDownloading(row.rid)"
                 title="下载" aria-label="下载"
                 @click="emit('download', row.song)">
@@ -803,14 +820,10 @@ defineExpose({
       :song="contextMenu.song" :menu-type="contextMenuType"
       @close="closeContextMenu" @action="handleMenuAction" />
 
-    <!-- 歌曲信息对话框 -->
-    <div v-if="songInfoDialogVisible && currentSongForInfo"
-      class="fixed inset-0 bg-overlay-dark flex items-center justify-center z-[300] fade-in"
-      @click.self="closeSongInfoDialog">
-      <div
-        class="dialog-content bg-surface-elevated p-6 rounded-lg w-[90%] max-w-[500px] border border-line-base shadow-[0_10px_25px_rgba(0,0,0,0.5)] max-h-[80vh] overflow-y-auto"
-        role="dialog" aria-modal="true" aria-label="歌曲信息" tabindex="-1">
-        <h2 class="mt-0 mb-5 text-accent-green border-b border-line-base pb-2.5 text-lg font-medium">歌曲信息</h2>
+    <!-- 歌曲信息对话框（复用 CustomModal：Esc 关闭、焦点陷阱与焦点归还） -->
+    <CustomModal :show="songInfoDialogVisible && !!currentSongForInfo" title="歌曲信息" width="560px"
+      @close="closeSongInfoDialog" @cancel="closeSongInfoDialog">
+      <template v-if="currentSongForInfo">
         <div class="grid grid-cols-2 gap-2.5 mb-4">
           <div class="p-2.5 bg-surface-base rounded border border-line-base">
             <h3 class="text-sm my-2.5 text-content-secondary font-medium">基本信息</h3>
@@ -859,11 +872,11 @@ defineExpose({
           <span class="text-content-secondary w-[70px] shrink-0 font-medium text-xs">文件路径:</span>
           <span class="font-mono text-[11px] bg-surface-overlay p-1 px-2 rounded-sm break-all text-content-base">{{ currentSongForInfo.filePath || '未知路径' }}</span>
         </div>
-        <div class="mt-5 w-full">
+      </template>
+        <template #footer>
           <CustomButton type="primary" @click="closeSongInfoDialog">关闭</CustomButton>
-        </div>
-      </div>
-    </div>
+        </template>
+    </CustomModal>
   </div>
 </template>
 
@@ -891,18 +904,6 @@ defineExpose({
 }
 :deep(.vue-recycle-scroller)::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.3);
-}
-
-/* dialog-content 滚动条 */
-.dialog-content::-webkit-scrollbar {
-  width: 6px;
-}
-.dialog-content::-webkit-scrollbar-track {
-  background: var(--color-surface-base);
-}
-.dialog-content::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 2px;
 }
 
 /* 定位闪烁动画（scrollToCurrentSong 通过 classList.add('highlighted') 触发） */

@@ -17,7 +17,7 @@
 - 🌐 **QQ 音乐在线资源** — 搜索、在线播放、下载 QQ 音乐曲库
 - 📃 **歌词提取与滚动** — 本地音乐文件歌词提取，沉浸式自动滚动展示
 - 🎨 **沉浸式歌词页** — 全屏歌词舞台展示，走马灯式滚动
-- 💾 **本地数据持久化** — 歌单、设置、收藏等数据本地存储
+- 💾 **本地数据持久化** — 歌单、设置、QQ 音乐缓存等数据本地存储
 - 📦 **一键打包分发** — 前端 Vite 构建 → 后端 PyInstaller 打包 → Electron Builder 分发
 
 ## 架构概述
@@ -55,7 +55,7 @@ llmusic/
 ├── 规范文档/         # 开发规范文档
 ├── doc/              # 项目说明文档
 ├── release/          # 打包产物输出
-├── scripts/          # 开发启动脚本（start-dev.sh / start-dev.cmd）
+├── scripts/          # 开发启动脚本（start-dev.command / start-dev.cmd）
 ├── build.bat         # 一键打包脚本
 ├── CLAUDE.md         # AI 开发指南
 ├── README.md
@@ -88,8 +88,8 @@ uv sync --directory backend
 ### 一键全栈开发（推荐）
 
 ```bash
-# macOS
-./scripts/start-dev.sh
+# macOS（也可在 Finder 中双击 scripts/start-dev.command）
+./scripts/start-dev.command
 
 # Windows
 scripts\start-dev.cmd

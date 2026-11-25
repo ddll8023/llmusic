@@ -2,6 +2,7 @@
 #
 # LLMusic 开发模式启动脚本（macOS）。
 #
+# 双击运行（macOS 会在终端中执行），也可在终端执行 ./scripts/start-dev.command。
 # 只做前置环境检查与端口释放，不安装依赖、不下载 Electron：缺什么就拦下并提示获取方式，
 # 避免启动过程在后台改写 node_modules 或 backend/.venv。
 

@@ -1,16 +1,10 @@
 /**
  * 操作日志 API（开发者日志页面）
  */
-import axios from 'axios'
-import type { AxiosInstance } from 'axios'
 import type { ApiResponse, PaginatedResponse } from '@/types'
-import { ApiError } from './qqmusic'
+import { ApiError, createApiClient } from './client'
 
-const operationLogClient: AxiosInstance = axios.create({
-  baseURL: `${__BACKEND_BASE_URL__}/api/v1/operation-log`,
-  timeout: 10000,
-  headers: { 'Content-Type': 'application/json' },
-})
+const operationLogClient = createApiClient('/api/v1/operation-log', 10000)
 
 operationLogClient.interceptors.response.use(
   (response) => {

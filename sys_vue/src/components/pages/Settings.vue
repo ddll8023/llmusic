@@ -221,8 +221,11 @@ function togglePlatformVisibility(platformId: string) {
 </script>
 
 <template>
-  <div class="p-6 text-content-base h-full overflow-y-auto max-md:p-4">
-    <h2 class="text-xl mb-6 font-bold max-md:text-lg max-md:mb-4">设置</h2>
+  <div class="flex flex-col h-full text-content-base">
+    <div class="flex-shrink-0 flex items-center p-4 bg-gradient-to-b from-surface-overlay to-surface-base border-b border-line-base">
+      <h2 class="text-xl font-bold m-0 max-md:text-lg">设置</h2>
+    </div>
+    <div class="flex-1 min-h-0 overflow-y-auto p-6 max-md:p-4">
 
     <div class="mb-6 max-md:mb-4">
       <h3 class="text-sm text-content-secondary mb-4 border-b border-line-base pb-2 font-medium max-md:text-[13px]">音乐库管理</h3>
@@ -235,15 +238,15 @@ function togglePlatformVisibility(platformId: string) {
             </div>
             <div class="flex-1">
               <span class="text-sm font-semibold text-content-base block mb-1 whitespace-nowrap overflow-hidden text-ellipsis max-md:text-xs">{{ lib.name }}</span>
-              <span class="text-[10px] text-content-secondary break-all mb-2 whitespace-normal leading-normal flex-grow">{{ lib.path }}</span>
+              <span class="text-2xs text-content-secondary break-all mb-2 whitespace-normal leading-normal flex-grow">{{ lib.path }}</span>
             </div>
           </div>
           <div class="flex justify-between items-center mt-3 max-md:mt-2">
-            <div class="flex items-center gap-1.5 text-[10px] text-content-secondary">
+            <div class="flex items-center gap-1.5 text-2xs text-content-secondary">
               <FAIcon name="music" size="small" color="secondary" />
               <span>{{ lib.songCount }} 首歌曲</span>
             </div>
-            <div class="flex gap-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100 max-md:opacity-100">
+            <div class="flex gap-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-within:opacity-100 max-md:opacity-100">
               <CustomButton type="icon-only" icon="edit" circle size="medium" @click="openEditLibraryModal(lib)" title="重命名" />
               <CustomButton type="icon-only" icon="refresh" circle size="medium" @click="handleRescanLibrary(lib)" title="重新扫描" />
               <CustomButton type="danger" icon="trash" circle size="medium" @click="handleRemoveLibrary(lib)" title="移除" />
@@ -267,13 +270,13 @@ function togglePlatformVisibility(platformId: string) {
       <div class="flex justify-between items-center py-3">
         <div>
           <span class="text-xs text-content-base">标签编辑器</span>
-          <div class="text-[10px] text-content-secondary mt-1 leading-normal">批量编辑歌曲标签、封面图片和歌词</div>
+          <div class="text-2xs text-content-secondary mt-1 leading-normal">批量编辑歌曲标签、封面图片和歌词</div>
         </div>
         <CustomButton type="secondary" size="small" @click="uiStore.setView('metadata')">
           打开
         </CustomButton>
       </div>
-      <div class="text-[10px] text-content-secondary -mt-2 pb-4 leading-normal">
+      <div class="text-2xs text-content-secondary -mt-2 pb-4 leading-normal">
         编辑本地音乐文件的元数据信息，包括标题、歌手、专辑、封面和歌词。
       </div>
     </div>
@@ -292,7 +295,7 @@ function togglePlatformVisibility(platformId: string) {
               <FAIcon :name="platform.icon" size="large" color="primary" />
               <div>
                 <span class="text-sm font-semibold text-content-base block">{{ platform.name }}</span>
-                <span class="text-[10px] text-content-secondary">在线音乐平台</span>
+                <span class="text-2xs text-content-secondary">在线音乐平台</span>
               </div>
             </div>
             <button
@@ -300,11 +303,11 @@ function togglePlatformVisibility(platformId: string) {
               role="switch"
               :aria-checked="getPlatformVisibility(platform.id)"
               :aria-label="`${platform.name} 平台显示`"
-              class="relative w-10 h-5 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 shrink-0"
+              class="relative w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-green/60 shrink-0"
               :class="getPlatformVisibility(platform.id) ? 'bg-accent-green' : 'bg-surface-overlay border border-line-base'"
             >
               <span
-                class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-200"
+                class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200"
                 :class="getPlatformVisibility(platform.id) ? 'translate-x-5' : 'translate-x-0'"
               />
             </button>
@@ -314,7 +317,7 @@ function togglePlatformVisibility(platformId: string) {
           <div class="flex flex-wrap gap-2 mb-3">
             <span
               v-for="item in platform.navItems" :key="item.id"
-              class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-surface-elevated text-content-secondary"
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-2xs bg-surface-elevated text-content-secondary"
             >
               <FAIcon :name="item.icon" size="small" color="secondary" />
               {{ item.label }}
@@ -328,19 +331,19 @@ function togglePlatformVisibility(platformId: string) {
                 class="w-2 h-2 rounded-full"
                 :class="authStore.isLoggedIn ? 'bg-accent-green' : 'bg-content-disabled'"
               />
-              <span class="text-[10px] text-content-secondary">
+              <span class="text-2xs text-content-secondary">
                 {{ authStore.isLoggedIn ? '已登录' : '未登录' }}
               </span>
-              <span v-if="authStore.isLoggedIn && authStore.userInfo.encrypt_uin" class="text-[10px] text-content-tertiary ml-1">
+              <span v-if="authStore.isLoggedIn && authStore.userInfo.encrypt_uin" class="text-2xs text-content-tertiary ml-1">
                 ID: {{ authStore.userInfo.encrypt_uin }}
               </span>
-              <span v-if="authStore.isExpired" class="text-[10px] text-accent-danger ml-1">凭证已过期</span>
+              <span v-if="authStore.isExpired" class="text-2xs text-accent-danger ml-1">凭证已过期</span>
             </div>
             <div class="flex gap-1">
               <CustomButton
                 v-if="authStore.isLoggedIn"
                 type="secondary" size="small"
-                customClass="text-[10px]! px-2 py-1!"
+                customClass="text-2xs! px-2 py-1!"
                 @click="handleLogout"
               >
                 退出
@@ -348,7 +351,7 @@ function togglePlatformVisibility(platformId: string) {
               <CustomButton
                 v-else
                 type="primary" size="small"
-                customClass="text-[10px]! px-2 py-1!"
+                customClass="text-2xs! px-2 py-1!"
                 @click="handleOpenLoginModal"
               >
                 登录
@@ -365,7 +368,7 @@ function togglePlatformVisibility(platformId: string) {
       <div class="flex justify-between items-center gap-4 py-3 max-md:flex-col max-md:items-start">
         <div>
           <span class="text-xs text-content-base">当前版本 v{{ updateStatus.currentVersion || '...' }}</span>
-          <div class="text-[10px] text-content-secondary mt-1 leading-normal">{{ updateStatusMessage }}</div>
+          <div class="text-2xs text-content-secondary mt-1 leading-normal">{{ updateStatusMessage }}</div>
           <div v-if="updateStatus.status === 'downloading'" class="w-56 max-w-full h-1.5 rounded-full bg-surface-overlay mt-2 overflow-hidden">
             <div class="h-full rounded-full bg-accent-green transition-[width] duration-300" :style="{ width: `${updateStatus.progress || 0}%` }" />
           </div>
@@ -405,7 +408,7 @@ function togglePlatformVisibility(platformId: string) {
     <div class="mb-6 max-md:mb-4">
       <h3 class="text-sm text-content-secondary mb-4 border-b border-line-base pb-2 font-medium max-md:text-[13px]">界面</h3>
       <div class="flex justify-between items-center py-3 max-md:flex-col max-md:items-start max-md:gap-2">
-        <span class="text-xs text-content-base max-md:text-[10px]">歌词页面动画效果</span>
+        <span class="text-xs text-content-base max-md:text-2xs">歌词页面动画效果</span>
         <div>
           <CustomSelect
             :model-value="uiStore.lyricsAnimationStyle"
@@ -420,12 +423,12 @@ function togglePlatformVisibility(platformId: string) {
           />
         </div>
       </div>
-      <div class="text-[10px] text-content-secondary -mt-2 pb-4 leading-normal max-md:mt-0 max-md:pb-3">
+      <div class="text-2xs text-content-secondary -mt-2 pb-4 leading-normal max-md:mt-0 max-md:pb-3">
         选择歌词页面显示和隐藏时的动画效果。
       </div>
 
       <div class="flex justify-between items-center py-3 max-md:flex-col max-md:items-start max-md:gap-2">
-        <span class="text-xs text-content-base max-md:text-[10px]">频谱可视化</span>
+        <span class="text-xs text-content-base max-md:text-2xs">频谱可视化</span>
         <div>
           <CustomCheckbox
             :model-value="uiStore.lyricsSpectrumEnabled"
@@ -434,12 +437,12 @@ function togglePlatformVisibility(platformId: string) {
           />
         </div>
       </div>
-      <div class="text-[10px] text-content-secondary -mt-2 pb-4 leading-normal max-md:mt-0 max-md:pb-3">
+      <div class="text-2xs text-content-secondary -mt-2 pb-4 leading-normal max-md:mt-0 max-md:pb-3">
         在歌词页封面周围显示随音频实时跳动的频谱环（本地歌曲为真实频谱，在线歌曲为模拟频谱）。
       </div>
 
       <div class="flex justify-between items-center py-3 max-md:flex-col max-md:items-start max-md:gap-2">
-        <span class="text-xs text-content-base max-md:text-[10px]">性能模式</span>
+        <span class="text-xs text-content-base max-md:text-2xs">性能模式</span>
         <div>
           <CustomCheckbox
             :model-value="uiStore.performanceMode"
@@ -448,12 +451,12 @@ function togglePlatformVisibility(platformId: string) {
           />
         </div>
       </div>
-      <div class="text-[10px] text-content-secondary -mt-2 pb-4 leading-normal max-md:mt-0 max-md:pb-3">
+      <div class="text-2xs text-content-secondary -mt-2 pb-4 leading-normal max-md:mt-0 max-md:pb-3">
         关闭歌词页面的粒子、波纹、扫光等装饰动画，降低低配置设备的资源占用。
       </div>
 
       <div class="flex justify-between items-center py-3 max-md:flex-col max-md:items-start max-md:gap-2">
-        <span class="text-xs text-content-base max-md:text-[10px]">开发者模式</span>
+        <span class="text-xs text-content-base max-md:text-2xs">开发者模式</span>
         <div>
           <CustomCheckbox
             :model-value="uiStore.developerMode"
@@ -462,9 +465,10 @@ function togglePlatformVisibility(platformId: string) {
           />
         </div>
       </div>
-      <div class="text-[10px] text-content-secondary -mt-2 pb-4 leading-normal max-md:mt-0 max-md:pb-3">
+      <div class="text-2xs text-content-secondary -mt-2 pb-4 leading-normal max-md:mt-0 max-md:pb-3">
         开启后在侧边栏显示开发者日志入口，用于查看操作日志。
       </div>
+    </div>
     </div>
 
     <CustomModal :show="showEditLibraryModal" title="重命名音乐库" :confirm-text="'保存'" confirm-type="primary" @close="showEditLibraryModal = false" @confirm="handleUpdateLibrary" @cancel="showEditLibraryModal = false">

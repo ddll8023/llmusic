@@ -193,7 +193,7 @@ watch(
 				class="flex flex-col items-center justify-center flex-1 p-8 text-center text-content-secondary max-md:p-4">
 				<FAIcon name="music" size="xl" color="secondary" />
 				<p class="text-lg font-medium m-0 mb-2 max-md:text-base">播放列表为空</p>
-				<p class="text-sm text-content-disabled m-0 max-md:text-xs">添加一些歌曲开始播放</p>
+				<p class="text-sm text-content-tertiary m-0 max-md:text-xs">添加一些歌曲开始播放</p>
 			</div>
 		</div>
 	</div>

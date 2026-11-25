@@ -91,7 +91,7 @@
 					<div v-if="hasLyricsToShow" class="lyric-page__lyrics w-full h-full overflow-y-scroll overflow-x-hidden text-center" :class="fontSizeClass">
 						<div class="lyric-page__lyrics-wrapper py-[50%]" :key="'lyrics-' + songKey">
 							<div v-for="(line, index) in displayLines" :key="index"
-								class="lyric-page__lyric-line group/line text-lg font-medium p-3 px-10 rounded-xl leading-relaxed cursor-pointer text-content-disabled relative text-center my-1.5"
+								class="lyric-page__lyric-line group/line text-lg font-medium p-3 px-10 rounded-xl leading-relaxed cursor-pointer text-content-secondary relative text-center my-1.5"
 								role="button" tabindex="0"
 								:aria-label="`跳转到第 ${index + 1} 行歌词`"
 								:class="[
@@ -153,15 +153,15 @@
 					<span class="lyric-page__time text-sm text-content-tertiary">{{ formattedCurrentTime }}</span>
 					<div class="lyric-page__control-groups flex items-center gap-3">
 						<div class="lyric-page__font-size-controls flex gap-1">
-							<button class="lyric-page__ghost-btn" @click="decreaseFontSize" title="减小字体">A−</button>
-							<button class="lyric-page__ghost-btn" @click="resetFontSize" title="重置字体">A</button>
-							<button class="lyric-page__ghost-btn" @click="increaseFontSize" title="增大字体">A+</button>
+							<button class="lyric-page__ghost-btn" @click="decreaseFontSize" title="减小字体" aria-label="减小字体">A−</button>
+							<button class="lyric-page__ghost-btn" @click="resetFontSize" title="重置字体" aria-label="重置字体大小">A</button>
+							<button class="lyric-page__ghost-btn" @click="increaseFontSize" title="增大字体" aria-label="增大字体">A+</button>
 						</div>
 						<span class="lyric-page__control-divider" aria-hidden="true"></span>
 						<div class="lyric-page__sync-controls flex gap-1">
-							<button class="lyric-page__ghost-btn" @click="adjustSync(-500)" title="歌词提前 0.5 秒">−0.5s</button>
-							<button class="lyric-page__ghost-btn" @click="adjustSync(0)" title="重置同步">重置</button>
-							<button class="lyric-page__ghost-btn" @click="adjustSync(500)" title="歌词延后 0.5 秒">+0.5s</button>
+							<button class="lyric-page__ghost-btn" @click="adjustSync(-500)" title="歌词提前 0.5 秒" aria-label="歌词提前 0.5 秒">−0.5s</button>
+							<button class="lyric-page__ghost-btn" @click="adjustSync(0)" title="重置同步" aria-label="重置歌词同步">重置</button>
+							<button class="lyric-page__ghost-btn" @click="adjustSync(500)" title="歌词延后 0.5 秒" aria-label="歌词延后 0.5 秒">+0.5s</button>
 						</div>
 					</div>
 				</div>
@@ -610,7 +610,13 @@ watch(() => uiStore.lyricsAnimationStyle, () => {
 	}
 })
 
+/** 全屏歌词页 Esc 关闭 */
+const handleEscClose = (event: KeyboardEvent) => {
+	if (event.key === 'Escape' && playerStore.showLyrics) closeLyrics()
+}
+
 onMounted(() => {
+	window.addEventListener('keydown', handleEscClose)
 	initParticles()
 	scrollToCurrentLine('auto')
 	if (playerStore.showLyrics && !uiStore.performanceMode && uiStore.lyricsSpectrumEnabled) {
@@ -619,6 +625,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+	window.removeEventListener('keydown', handleEscClose)
 	clearTimeout(manualScrollTimer.value)
 	stopSpectrum()
 })
@@ -821,11 +828,11 @@ onUnmounted(() => {
 }
 
 /* 与当前行距离越远越淡，并带 3D 透视纵深（Apple Music 风格） */
-.lyric-page__lyric-line--near { opacity: 0.6; transform: scale(0.97); }
-.lyric-page__lyric-line--away-up { opacity: 0.42; transform: perspective(600px) rotateX(10deg) scale(0.94); }
-.lyric-page__lyric-line--away-down { opacity: 0.42; transform: perspective(600px) rotateX(-10deg) scale(0.94); }
-.lyric-page__lyric-line--far-up { opacity: 0.26; transform: perspective(600px) rotateX(22deg) scale(0.9); }
-.lyric-page__lyric-line--far-down { opacity: 0.26; transform: perspective(600px) rotateX(-22deg) scale(0.9); }
+.lyric-page__lyric-line--near { opacity: 0.85; transform: scale(0.97); }
+.lyric-page__lyric-line--away-up { opacity: 0.7; transform: perspective(600px) rotateX(10deg) scale(0.94); }
+.lyric-page__lyric-line--away-down { opacity: 0.7; transform: perspective(600px) rotateX(-10deg) scale(0.94); }
+.lyric-page__lyric-line--far-up { opacity: 0.55; transform: perspective(600px) rotateX(22deg) scale(0.9); }
+.lyric-page__lyric-line--far-down { opacity: 0.55; transform: perspective(600px) rotateX(-22deg) scale(0.9); }
 
 /* 统一 hover 表现：无拉伸动画、平面圆角背景；所有行（含当前行）完全同风格 */
 .lyric-page__lyric-line:hover {

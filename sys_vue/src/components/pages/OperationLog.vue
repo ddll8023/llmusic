@@ -91,14 +91,17 @@ function nextPage() {
 
 function levelClass(level: string) {
   if (level === 'ERROR') return 'text-accent-danger';
-  if (level === 'WARNING') return 'text-yellow-500';
+  if (level === 'WARNING') return 'text-accent-warning';
   return 'text-accent-green';
 }
 </script>
 
 <template>
-  <div class="p-6 text-content-base h-full overflow-y-auto max-md:p-4">
-    <h2 class="text-xl mb-6 font-bold max-md:text-lg max-md:mb-4">开发者日志</h2>
+  <div class="flex flex-col h-full text-content-base">
+    <div class="flex-shrink-0 flex items-center p-4 bg-gradient-to-b from-surface-overlay to-surface-base border-b border-line-base">
+      <h2 class="text-xl font-bold m-0 max-md:text-lg">开发者日志</h2>
+    </div>
+    <div class="flex-1 min-h-0 overflow-y-auto p-6 max-md:p-4">
 
     <div class="flex flex-wrap gap-3 mb-4 items-center">
       <CustomSelect
@@ -174,10 +177,10 @@ function levelClass(level: string) {
             <td class="px-4 py-2 whitespace-nowrap">{{ log.duration_ms ?? '-' }}</td>
           </tr>
           <tr v-if="!operationLogStore.loading && operationLogStore.logs.length === 0">
-            <td colspan="7" class="px-4 py-8 text-center text-content-disabled">暂无日志</td>
+            <td colspan="7" class="px-4 py-8 text-center text-content-tertiary">暂无日志</td>
           </tr>
           <tr v-if="operationLogStore.loading">
-            <td colspan="7" class="px-4 py-8 text-center text-content-disabled">加载中…</td>
+            <td colspan="7" class="px-4 py-8 text-center text-content-tertiary">加载中…</td>
           </tr>
         </tbody>
       </table>
@@ -203,6 +206,7 @@ function levelClass(level: string) {
           下一页
         </CustomButton>
       </div>
+    </div>
     </div>
 
     <CustomModal

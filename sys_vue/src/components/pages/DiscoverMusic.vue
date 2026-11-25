@@ -120,9 +120,12 @@ async function handleRetryFailed() {
 
 <template>
   <div class="flex flex-col h-full bg-surface-base">
-    <!-- ═══ 搜索栏 ═══ -->
-    <header class="flex-shrink-0 bg-surface-elevated border-b border-line-base">
-      <div class="flex items-center gap-3 px-6 py-4">
+    <!-- ═══ 页面头部 ═══ -->
+    <header class="flex-shrink-0 bg-gradient-to-b from-surface-overlay to-surface-base border-b border-line-base">
+      <div class="px-6 pt-4 max-md:px-4">
+        <h2 class="text-xl font-bold text-content-base m-0 max-md:text-lg">发现音乐</h2>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 px-6 pt-3 pb-4 max-md:px-4">
         <CustomButton
           type="secondary" size="small"
           :icon="discoverStore.searchMode === 'link' ? 'link' : 'search'"

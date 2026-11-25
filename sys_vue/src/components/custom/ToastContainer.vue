@@ -23,7 +23,7 @@ const iconColorMap: Record<ToastType, string> = {
 	success: 'text-accent-green',
 	error: 'text-accent-danger',
 	info: 'text-content-secondary',
-	warning: 'text-amber-400',
+	warning: 'text-accent-warning',
 }
 </script>
 
@@ -32,7 +32,7 @@ const iconColorMap: Record<ToastType, string> = {
 		<!-- 右上角堆叠，避开 32px TitleBar -->
 		<div class="fixed top-[44px] right-4 z-[9999] flex flex-col items-end gap-2 pointer-events-none" aria-live="polite">
 			<TransitionGroup name="toast">
-				<div v-for="toast in notificationStore.toasts" :key="toast.id" role="status"
+				<div v-for="toast in notificationStore.toasts" :key="toast.id"
 					class="pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 max-w-[360px] rounded-[10px] cursor-pointer
 					       bg-surface-elevated/90 backdrop-blur-md border border-line-base shadow-lg"
 					@click="notificationStore.remove(toast.id)">

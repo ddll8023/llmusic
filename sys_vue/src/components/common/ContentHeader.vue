@@ -120,7 +120,7 @@ function handleEnter() {
 			class="flex items-center gap-2.5 shrink-0 max-w-[400px] max-md:w-full max-md:gap-1.5 max-md:flex-wrap max-md:justify-center max-md:max-w-none">
 			<CustomButton v-for="action in actions" :key="action.key" :type="action.type" :icon="action.icon"
 				:disabled="action.disabled" @click="emit('action-click', action.key)"
-				class="max-md:flex-1 max-md:max-w-[180px] max-md:max-w-none">
+				class="max-md:flex-1 max-md:max-w-none">
 				{{ action.label }}
 			</CustomButton>
 		</div>

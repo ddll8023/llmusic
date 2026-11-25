@@ -29,7 +29,7 @@
   /* 文本色（content）— 源自 $text-primary / $text-secondary / $text-disabled */
   --color-content-base: #ffffff;
   --color-content-secondary: #b3b3b3;
-  --color-content-tertiary: #737373;
+  --color-content-tertiary: #8a8a8a;
   --color-content-disabled: #535353;
   --color-content-inverse: #121212;
 

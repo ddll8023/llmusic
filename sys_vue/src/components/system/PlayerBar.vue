@@ -284,6 +284,16 @@ const playModeIconName = computed(() => {
     }
 });
 
+/** 音质标签：本地歌曲按实际格式/码率生成，在线歌曲无可信信息时不展示 */
+const qualityBadge = computed(() => {
+    if (playerStore.isOnlineSong || !playerStore.currentSong) return '';
+    const { format, bitrate } = playerStore.currentSong;
+    const parts: string[] = [];
+    if (format) parts.push(format.toUpperCase());
+    if (typeof bitrate === 'number' && bitrate > 0) parts.push(`${Math.round(bitrate / 1000)}kbps`);
+    return parts.join(' · ');
+});
+
 const loadSongCover = async (songId: string) => {
     if (!songId) { coverImage.value = null; coverLoadError.value = false; return; }
     isLoadingCover.value = true;
@@ -390,8 +400,16 @@ watch(() => autoHide.isIdle.value, (idle) => {
   }
 })
 
+/** 判断焦点是否位于输入类或控件内，避免全局快捷键抢占其按键 */
+const isInteractiveTarget = (target: EventTarget | null): boolean => {
+    const el = target as HTMLElement | null;
+    if (!el || typeof el.closest !== 'function') return false;
+    return !!el.closest('input, textarea, select, [contenteditable="true"], [role="slider"], [role="menu"], [role="dialog"]');
+};
+
 const handleKeydown = (event: KeyboardEvent) => {
-    if (event.key === ' ' && document.activeElement?.tagName !== 'INPUT') {
+    if (event.defaultPrevented || isInteractiveTarget(event.target)) return;
+    if (event.key === ' ') {
         event.preventDefault();
         playerStore.togglePlay();
     } else if (event.key === 'ArrowLeft') {
@@ -502,16 +520,15 @@ onMounted(() => {
 
       <!-- 辅助控制区（收缩态压缩消失） -->
       <div class="n-aux">
-        <span v-if="hasValidSong" class="ribbon-badge">SQ · FLAC</span>
-        <span v-else class="ribbon-badge" style="opacity:0">SQ · FLAC</span>
+        <span v-if="qualityBadge" class="ribbon-badge">{{ qualityBadge }}</span>
 
         <span class="rdivider"></span>
 
         <div class="rbtn-group">
-          <button class="rbtn" title="上一首" @click="playerStore.playPrevious"><i class="fa fa-step-backward"></i></button>
-          <button class="rbtn n-aux-play" title="播放/暂停"
-            @click="togglePlayPause"><i :class="['fa', playerStore.playing ? 'fa-pause' : 'fa-play']"></i></button>
-          <button class="rbtn" title="下一首" @click="playerStore.playNext()"><i class="fa fa-step-forward"></i></button>
+          <button class="rbtn" title="上一首" aria-label="上一首" @click="playerStore.playPrevious"><i class="fa fa-step-backward" aria-hidden="true"></i></button>
+          <button class="rbtn n-aux-play" title="播放/暂停" :aria-label="playerStore.playing ? '暂停' : '播放'"
+            @click="togglePlayPause"><i :class="['fa', playerStore.playing ? 'fa-pause' : 'fa-play']" aria-hidden="true"></i></button>
+          <button class="rbtn" title="下一首" aria-label="下一首" @click="playerStore.playNext()"><i class="fa fa-step-forward" aria-hidden="true"></i></button>
         </div>
 
         <span class="rdivider"></span>
@@ -526,7 +543,9 @@ onMounted(() => {
             @keydown.right.prevent="playerStore.seek(Math.min(playerStore.duration, playerStore.currentTime + 5))"
             @keydown.home.prevent="playerStore.seek(0)"
             @keydown.end.prevent="playerStore.seek(playerStore.duration)">
-            <div class="rprog-fill" :style="{ width: progressPercentage }"></div>
+            <div class="rprog-rail">
+              <div class="rprog-fill" :style="{ width: progressPercentage }"></div>
+            </div>
           </div>
           <span class="rprog-time" aria-hidden="true">{{ displayDuration }}</span>
         </div>
@@ -534,11 +553,10 @@ onMounted(() => {
         <span class="rdivider"></span>
 
         <div class="rbtn-group">
-          <button class="rbtn" title="收藏" :class="{ 'active': false }"><i class="fa fa-heart-o"></i></button>
-          <button class="rbtn" title="播放模式" :class="{ 'active': playerStore.playMode !== 'sequence' }" @click="togglePlayMode"><i class="fa" :class="'fa-' + playModeIconName"></i></button>
-          <button class="rbtn" title="歌词" @click="showLyrics"><i class="fa fa-file-text-o"></i></button>
-          <button class="rbtn" title="桌面歌词" :class="{ 'active': desktopLyricsStore.enabled }" @click="toggleDesktopLyrics"><i class="fa fa-desktop"></i></button>
-          <button class="rbtn" title="播放列表" :class="{ 'active': uiShowPlaylist }" @click="uiStore.togglePlaylist()"><i class="fa fa-bars"></i></button>
+          <button class="rbtn" title="播放模式" aria-label="切换播放模式" :class="{ 'active': playerStore.playMode !== 'sequence' }" @click="togglePlayMode"><i class="fa" :class="'fa-' + playModeIconName" aria-hidden="true"></i></button>
+          <button class="rbtn" title="歌词" aria-label="查看歌词" @click="showLyrics"><i class="fa fa-file-text-o" aria-hidden="true"></i></button>
+          <button class="rbtn" title="桌面歌词" aria-label="桌面歌词" :class="{ 'active': desktopLyricsStore.enabled }" @click="toggleDesktopLyrics"><i class="fa fa-desktop" aria-hidden="true"></i></button>
+          <button class="rbtn" title="播放列表" aria-label="播放列表" :class="{ 'active': uiShowPlaylist }" @click="uiStore.togglePlaylist()"><i class="fa fa-bars" aria-hidden="true"></i></button>
         </div>
 
         <span class="rdivider"></span>
@@ -551,20 +569,25 @@ onMounted(() => {
             <button type="button" class="rvol-icon"
               :aria-label="playerStore.muted || playerStore.volume === 0 ? '取消静音' : '静音'"
               :title="playerStore.muted || playerStore.volume === 0 ? '取消静音' : '静音'"
-              @click="toggleMute"><i :class="['fa', 'fa-fw', playerStore.muted || playerStore.volume === 0 ? 'fa-volume-off' : playerStore.volume < 0.5 ? 'fa-volume-down' : 'fa-volume-up']"></i></button>
+              @keydown.up.prevent="playerStore.setVolume(Math.min(1, playerStore.volume + 0.05))"
+              @keydown.down.prevent="playerStore.setVolume(Math.max(0, playerStore.volume - 0.05))"
+              @keydown.home.prevent="playerStore.setVolume(0)"
+              @keydown.end.prevent="playerStore.setVolume(1)"
+              @click="toggleMute"><i :class="['fa', 'fa-fw', playerStore.muted || playerStore.volume === 0 ? 'fa-volume-off' : playerStore.volume < 0.5 ? 'fa-volume-down' : 'fa-volume-up']" aria-hidden="true"></i></button>
           </div>
         </div>
       </div>
 
       <!-- 收缩态播放按钮 -->
-      <button class="n-play-c" v-show="isCollapsed" title="播放/暂停"
-        @click="togglePlayPause"><i :class="['fa', playerStore.playing ? 'fa-pause' : 'fa-play']"></i></button>
+      <button class="n-play-c" v-show="isCollapsed" title="播放/暂停" :aria-label="playerStore.playing ? '暂停' : '播放'"
+        @click="togglePlayPause"><i :class="['fa', playerStore.playing ? 'fa-pause' : 'fa-play']" aria-hidden="true"></i></button>
 
       <!-- 展开/收缩按钮（始终存在） -->
       <button class="n-toggle"
         :title="isCollapsed ? '展开' : '收缩'"
+        :aria-label="isCollapsed ? '展开播放控制栏' : '收起播放控制栏'"
         @click="isCollapsed ? uiStore.expandPlayerBar() : uiStore.collapsePlayerBar()">
-        <i :class="['fa', isCollapsed ? 'fa-chevron-up' : 'fa-chevron-down']"></i>
+        <i :class="['fa', isCollapsed ? 'fa-chevron-up' : 'fa-chevron-down']" aria-hidden="true"></i>
       </button>
     </div>
   </div>
@@ -852,8 +875,8 @@ onMounted(() => {
   flex-shrink: 0;
 }
 .rbtn {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: none;
   background: transparent;
@@ -911,8 +934,8 @@ onMounted(() => {
 /* ===== 展开/收缩按钮（始终存在） ===== */
 .n-toggle {
   flex-shrink: 0;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: none;
   background: transparent;
@@ -951,14 +974,20 @@ onMounted(() => {
 .ribbon-wrap:hover .rprog-time { color: var(--color-content-secondary); }
 .rprog-track {
   flex: 1;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.rprog-rail {
+  flex: 1;
   height: 3px;
   background: rgba(255,255,255,.07);
   border-radius: 3px;
   position: relative;
-  cursor: pointer;
   transition: height 0.25s ease;
 }
-.ribbon-wrap:hover .rprog-track { height: 5px; }
+.ribbon-wrap:hover .rprog-rail { height: 5px; }
 .rprog-fill {
   height: 100%;
   background: linear-gradient(90deg, var(--color-content-base), rgba(255,255,255,.7));
@@ -1018,15 +1047,22 @@ onMounted(() => {
     0 4px 20px rgba(0,0,0,.5),
     0 8px 40px rgba(0,0,0,.3);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   transition:
     opacity 0.2s ease,
-    transform 0.25s cubic-bezier(.16,1,.3,1);
+    transform 0.25s cubic-bezier(.16,1,.3,1),
+    visibility 0s linear 0.25s;
 }
 .rvol-popup.is-visible {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
   transform: translate(-50%, calc(-100% - 8px));
+  transition:
+    opacity 0.2s ease,
+    transform 0.25s cubic-bezier(.16,1,.3,1),
+    visibility 0s linear 0s;
 }
 
 /* 垂直轨道 */
@@ -1142,7 +1178,7 @@ onMounted(() => {
 }
 @media (max-width: 600px) {
   .rprog { flex: 0 0 70px; }
-  .rbtn { width: 26px; height: 26px; font-size: 12px; }
+  .rbtn { width: 28px; height: 28px; font-size: 12px; }
   .n-aux-play { width: 30px; height: 30px; font-size: 14px; }
   .rvol { padding: 2px 4px; }
   .rvol-bar { height: 48px; }

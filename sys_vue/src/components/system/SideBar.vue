@@ -114,9 +114,12 @@ const handlePlatformNav = (view: string) => {
       </div>
     </div>
 
+    <!-- 导航区（唯一滚动容器） -->
+    <div class="flex-1 min-h-0 overflow-y-auto pr-1 -mr-1">
+
     <!-- 在线音乐 -->
     <div
-      class="mb-3 text-[10px] font-bold text-content-base uppercase tracking-wider leading-normal"
+      class="mb-3 text-2xs font-bold text-content-base uppercase tracking-wider leading-normal"
       :class="isCollapsed ? 'text-center mb-3 after:block after:w-6 after:h-0.5 after:mx-auto after:rounded after:bg-gradient-to-r after:from-transparent after:via-content-secondary after:to-transparent' : 'flex items-center justify-between pl-2'"
     >
       <span v-if="!isCollapsed">在线音乐</span>
@@ -145,7 +148,7 @@ const handlePlatformNav = (view: string) => {
     <!-- 平台导航区（动态渲染） -->
     <template v-for="platform in visiblePlatforms" :key="platform.id">
       <div
-        class="mt-4 mb-3 text-[10px] font-bold text-content-base uppercase tracking-wider leading-normal"
+        class="mt-4 mb-3 text-2xs font-bold text-content-base uppercase tracking-wider leading-normal"
         :class="isCollapsed ? 'text-center mb-3' : 'flex items-center justify-between pl-2'"
       >
         <span v-if="!isCollapsed">{{ platform.name }}</span>
@@ -190,19 +193,19 @@ const handlePlatformNav = (view: string) => {
             :style="{ marginRight: isCollapsed ? '0' : '16px' }"
           />
           <span v-if="!isCollapsed" class="flex-1 truncate text-left" :title="playlist.title">{{ playlist.title }}</span>
-          <span v-if="!isCollapsed" class="text-[10px] text-content-tertiary shrink-0 ml-1">{{ playlist.songCount }}首</span>
+          <span v-if="!isCollapsed" class="text-2xs text-content-tertiary shrink-0 ml-1">{{ playlist.songCount }}首</span>
         </button>
     </template>
     <div v-else-if="!authStore.isLoggedIn && !isCollapsed" class="text-xs text-content-tertiary pl-2 py-2">
       登录后展示歌单
     </div>
-    <div v-else-if="qqmusicStore.playlistsLoading && !isCollapsed" class="text-xs italic text-content-disabled pl-2 py-2">
+    <div v-else-if="qqmusicStore.playlistsLoading && !isCollapsed" class="text-xs italic text-content-tertiary pl-2 py-2">
       加载中…
     </div>
 
     <!-- 本地音乐 -->
     <div
-      class="mt-4 mb-3 text-[10px] font-bold text-content-base uppercase tracking-wider leading-normal"
+      class="mt-4 mb-3 text-2xs font-bold text-content-base uppercase tracking-wider leading-normal"
       :class="isCollapsed ? 'text-center mb-3' : 'flex items-center justify-between pl-2'"
     >
       <span v-if="!isCollapsed">本地音乐</span>
@@ -252,13 +255,13 @@ const handlePlatformNav = (view: string) => {
     <!-- 本地播放列表 -->
     <div
       v-if="!isCollapsed && playlistStore.playlists.length > 0"
-      class="mt-3 mb-1 pl-2 text-[9px] font-medium text-content-tertiary uppercase tracking-wider leading-normal"
+      class="mt-3 mb-1 pl-2 text-2xs font-medium text-content-tertiary uppercase tracking-wider leading-normal"
     >
       播放列表
     </div>
 
     <template v-if="playlistStore.loading">
-      <div class="text-xs text-center italic text-content-disabled py-2">
+      <div class="text-xs text-center italic text-content-tertiary py-2">
         <span v-if="!isCollapsed">加载中…</span>
       </div>
     </template>
@@ -295,7 +298,7 @@ const handlePlatformNav = (view: string) => {
 
     <template v-if="uiStore.developerMode">
       <div
-        class="mt-4 mb-3 text-[10px] font-bold text-content-base uppercase tracking-wider leading-normal"
+        class="mt-4 mb-3 text-2xs font-bold text-content-base uppercase tracking-wider leading-normal"
         :class="isCollapsed ? 'text-center mb-3' : 'flex items-center justify-between pl-2'"
       >
         <span v-if="!isCollapsed">开发者</span>
@@ -320,9 +323,9 @@ const handlePlatformNav = (view: string) => {
       </button>
     </template>
 
-    <div class="flex-grow min-h-5"></div>
+    </div>
 
-    <div v-if="!isCollapsed && !playerStore.showLyrics" class="text-[10px] text-content-disabled text-center py-2 select-none leading-normal border-t border-line-base pt-3 mt-1">
+    <div v-if="!isCollapsed && !playerStore.showLyrics" class="text-2xs text-content-disabled text-center py-2 select-none leading-normal border-t border-line-base pt-3 mt-1">
       LLMusic
     </div>
   </div>
