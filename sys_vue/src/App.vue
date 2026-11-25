@@ -126,6 +126,8 @@ const updateLayoutVariables = () => {
         const root = document.documentElement;
         const currentWidth = uiStore.isDraggingSidebar ? uiStore.tempSidebarWidth : uiStore.sidebarWidth;
         root.style.setProperty('--sidebar-width', `${currentWidth}px`);
+        // 播放栏左边界跟随侧边栏：隐藏时贴到窗口左边
+        root.style.setProperty('--playerbar-left', `${uiStore.isSidebarVisible ? currentWidth : 0}px`);
     }
 };
 
@@ -187,7 +189,7 @@ onUnmounted(() => {
                     @mousedown="startResize" @dblclick="handleResizeHandleDoubleClick"
                     @keydown="handleResizeHandleKeydown"></div>
             </div>
-            <main class="flex-1 flex flex-col overflow-hidden min-w-0">
+            <main class="app-main flex-1 flex flex-col overflow-hidden min-w-0">
                 <MusicLibrary v-if="uiStore.currentView === 'main'" />
                 <DiscoverMusic v-else-if="uiStore.currentView === 'discover'" />
                 <MetadataManager v-else-if="uiStore.currentView === 'metadata'" />
@@ -198,7 +200,7 @@ onUnmounted(() => {
                 <QQMusicPlaylistDetail v-else-if="uiStore.currentView === 'qq-playlist-detail'" />
             </main>
         </div>
-        <div class="playlist-container" :class="{ 'is-visible': uiStore.isPlaylistVisible, 'playerbar-collapsed': uiStore.playerBarCollapsed }">
+        <div class="playlist-container" :class="{ 'is-visible': uiStore.isPlaylistVisible }">
             <Playlist />
         </div>
         <PlayerBar />
@@ -232,12 +234,17 @@ onUnmounted(() => {
     opacity: 0;
 }
 
+/* 主内容区为底部播放栏预留高度；侧边栏保持到底部 */
+.app-main {
+    padding-bottom: var(--playerbar-height, 75px);
+}
+
 /* 播放列表面板 — transform 动画 */
 .playlist-container {
     position: fixed;
     top: 32px;
     right: 0;
-    bottom: 130px;
+    bottom: var(--playerbar-height, 75px);
     width: 350px;
     z-index: 150;
     transform: translateX(100%);
@@ -246,10 +253,6 @@ onUnmounted(() => {
 
 .playlist-container.is-visible {
     transform: translateX(0);
-}
-
-.playlist-container.playerbar-collapsed {
-    bottom: 90px;
 }
 
 @media (max-width: 1024px) {

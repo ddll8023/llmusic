@@ -111,7 +111,7 @@
     --title-bar-height: 32px;
   }
 
-  /* 悬浮 PlayerBar 背后的渐变光晕 — 让玻璃效果有内容可透视 */
+  /* 底部固定播放栏背后的渐变光晕 — 让玻璃效果有内容可透视 */
   #app-container::after {
     content: '';
     position: fixed;

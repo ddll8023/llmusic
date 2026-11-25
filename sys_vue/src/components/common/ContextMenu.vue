@@ -67,19 +67,27 @@ interface MenuItem {
 }
 
 const availableMenuItems = computed<MenuItem[]>(() => {
-	const base: MenuItem[] = [
-		{
-			key: 'play-toggle',
-			label: isCurrentSongPlaying.value ? '暂停' : '播放',
-			icon: isCurrentSongPlaying.value ? 'pause' : 'play',
-			action: 'play-toggle',
-		},
-		{ key: 'add-to-playlist', label: '添加到播放列表', icon: 'plus-square-o', action: 'add-to-playlist' },
-		{ key: 'show-lyrics', label: '显示歌词', icon: 'file-text-o', action: 'show-lyrics' },
-		{ key: 'song-info', label: '歌曲信息', icon: 'info-circle', action: 'song-info' },
-		{ key: 'show-in-folder', label: '显示文件位置', icon: 'folder-open', action: 'show-in-folder' },
-		{ key: 'copy-info', label: '复制歌曲信息', icon: 'copy', action: 'copy-info' },
-	]
+	// 播放栏"更多"菜单只保留当前歌曲可直接执行的操作
+	const base: MenuItem[] = props.menuType === 'player'
+		? [
+			{ key: 'add-to-playlist', label: '添加到播放列表', icon: 'plus-square-o', action: 'add-to-playlist' },
+			{ key: 'show-lyrics', label: '显示歌词', icon: 'file-text-o', action: 'show-lyrics' },
+			{ key: 'show-in-folder', label: '显示文件位置', icon: 'folder-open', action: 'show-in-folder' },
+			{ key: 'copy-info', label: '复制歌曲信息', icon: 'copy', action: 'copy-info' },
+		]
+		: [
+			{
+				key: 'play-toggle',
+				label: isCurrentSongPlaying.value ? '暂停' : '播放',
+				icon: isCurrentSongPlaying.value ? 'pause' : 'play',
+				action: 'play-toggle',
+			},
+			{ key: 'add-to-playlist', label: '添加到播放列表', icon: 'plus-square-o', action: 'add-to-playlist' },
+			{ key: 'show-lyrics', label: '显示歌词', icon: 'file-text-o', action: 'show-lyrics' },
+			{ key: 'song-info', label: '歌曲信息', icon: 'info-circle', action: 'song-info' },
+			{ key: 'show-in-folder', label: '显示文件位置', icon: 'folder-open', action: 'show-in-folder' },
+			{ key: 'copy-info', label: '复制歌曲信息', icon: 'copy', action: 'copy-info' },
+		]
 
 	const typeSpecific: Record<string, MenuItem[]> = {
 		main: [

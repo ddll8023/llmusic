@@ -102,8 +102,10 @@
 /* 原子变量保留供组合变量引用；完整变量供组件直接消费 */
 :root {
   --glass-bg: rgba(0,0,0,.10);
-  --glass-playerbar-bg: rgba(0,0,0,.12);
+  --glass-playerbar-bg: rgba(20,20,20,.94);
   --glass-radius: 50px;
+  /* 底部固定播放栏高度 — 内容区与播放列表据此预留空间 */
+  --playerbar-height: 75px;
   --glass-blur: 12px;
   --glass-saturate: 1.8;
   --glass-brightness: 1.16;

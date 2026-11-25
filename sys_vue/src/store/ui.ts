@@ -11,8 +11,6 @@ interface UiState {
 	currentView: string
 	lyricsAnimationStyle: string
 	lyricsSpectrumEnabled: boolean
-	playerBarCollapsed: boolean
-	playerBarAutoHide: boolean
 	performanceMode: boolean
 	developerMode: boolean
 }
@@ -58,8 +56,6 @@ export const useUiStore = defineStore('ui', {
 			currentView: 'main',
 			lyricsAnimationStyle: saved.lyricsAnimationStyle,
 			lyricsSpectrumEnabled: saved.lyricsSpectrumEnabled,
-			playerBarCollapsed: false,
-			playerBarAutoHide: false,
 			performanceMode: saved.performanceMode,
 			developerMode: saved.developerMode,
 		}
@@ -212,22 +208,6 @@ export const useUiStore = defineStore('ui', {
 			} catch (e) {
 				console.error('保存开发者模式失败:', e)
 			}
-		},
-
-		collapsePlayerBar() {
-			this.playerBarCollapsed = true
-		},
-
-		expandPlayerBar() {
-			this.playerBarCollapsed = false
-		},
-
-		togglePlayerBarCollapse() {
-			this.playerBarCollapsed = !this.playerBarCollapsed
-		},
-
-		togglePlayerBarAutoHide() {
-			this.playerBarAutoHide = !this.playerBarAutoHide
 		},
 	},
 })

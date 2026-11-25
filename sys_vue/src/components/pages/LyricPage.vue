@@ -2,8 +2,7 @@
 	<div class="lyric-page" :class="[
 		'lyric-page--' + animationStyle,
 		{ 'lyric-page--show': playerStore.showLyrics,
-		  'lyric-page--perf': uiStore.performanceMode,
-		  'playerbar-collapsed': uiStore.playerBarCollapsed }
+		  'lyric-page--perf': uiStore.performanceMode }
 	]" :style="{ '--album-glow-color': albumGlowColor, '--album-accent-color': albumAccentColor, '--album-soft-color': albumSoftColor }" @click="handleBackgroundClick">
 		<!-- 封面模糊沉浸背景（压暗处理，保证文字可读；随播放缓慢漂移） -->
 		<div class="lyric-page__bg-cover" aria-hidden="true"
@@ -795,11 +794,7 @@ onUnmounted(() => {
 
 /* ===== 3. 内容区底部留白 ===== */
 .lyric-page__content-section {
-	padding-bottom: 90px;
-	transition: padding-bottom 0.35s cubic-bezier(.16,1,.3,1);
-}
-.lyric-page.playerbar-collapsed .lyric-page__content-section {
-	padding-bottom: 76px;
+	padding-bottom: 88px;
 }
 
 /* ===== 4. 封面相关 ===== */
