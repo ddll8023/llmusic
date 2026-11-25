@@ -4,6 +4,7 @@ import { registerIPC, unregisterAll } from "../utils/ipc/ipcWrapper"
 import { createWindowHandlers } from "./system/windowHandlers"
 import { createDesktopLyricHandlers } from "./system/desktopLyricHandlers"
 import { createUpdateHandlers } from "./system/updateHandlers"
+import { createPlaybackPowerHandlers } from "./system/playbackPowerHandlers"
 
 // 扫描相关处理器
 import { createScanHandlers } from "./scan/scanHandlers"
@@ -42,6 +43,7 @@ function setupIpcHandlers(mainWindow: Electron.BrowserWindow): () => void {
 		createDownloadHandlers(mainWindow),
 		createDesktopLyricHandlers(),
 		createUpdateHandlers(),
+		createPlaybackPowerHandlers(),
 	]
 
 	modules.forEach((m) => {

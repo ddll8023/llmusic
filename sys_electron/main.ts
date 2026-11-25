@@ -257,6 +257,8 @@ function createWindow(): BrowserWindow {
 			preload: path.join(__dirname, "preload.js"),
 			nodeIntegration: false,
 			contextIsolation: true,
+			// 窗口被全屏应用遮挡时仍保持正常调度，避免后台播放音频出现卡顿
+			backgroundThrottling: false,
 		},
 	})
 

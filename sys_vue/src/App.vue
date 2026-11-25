@@ -54,6 +54,14 @@ watch(
 );
 
 
+// 播放状态变化时通知主进程持有/释放系统活动断言，避免后台播放被 macOS App Nap 降频
+watch(
+    () => playerStore.playing,
+    (playing) => {
+        void window.electronAPI.setPlaybackActive(playing);
+    }
+);
+
 // 存储IPC事件监听器的引用
 let removeFileOpenListener: (() => void) | null = null;
 let nowPlayingSyncTimer: ReturnType<typeof setInterval> | null = null;

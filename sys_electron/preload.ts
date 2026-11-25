@@ -83,6 +83,7 @@ const CHANNELS = {
 	// --- 播放状态同步 ---
 	NOW_PLAYING_UPDATE: "now-playing-update",
 	NOW_PLAYING_POSITION: "now-playing-position",
+	PLAYBACK_SET_ACTIVE: "playback-set-active",
 	// --- 应用更新 ---
 	UPDATE_GET_STATUS: "update-get-status",
 	UPDATE_CHECK: "update-check",
@@ -243,6 +244,8 @@ const compatAPI: Record<string, unknown> = {
 	// 播放状态同步（桌面歌词等消费）
 	updateNowPlaying: (payload: Record<string, unknown>) => ipcRenderer.invoke(CHANNELS.NOW_PLAYING_UPDATE, payload),
 	syncNowPlayingPosition: (payload: Record<string, unknown>) => ipcRenderer.invoke(CHANNELS.NOW_PLAYING_POSITION, payload),
+	// 播放期间阻止系统降频（macOS App Nap）
+	setPlaybackActive: (active: boolean) => ipcRenderer.invoke(CHANNELS.PLAYBACK_SET_ACTIVE, active),
 
 	// 应用更新
 	getUpdateStatus: () => ipcRenderer.invoke(CHANNELS.UPDATE_GET_STATUS),

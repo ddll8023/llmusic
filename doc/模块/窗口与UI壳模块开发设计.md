@@ -106,6 +106,7 @@
 - 桌面歌词窗口：透明无边框、`alwaysOnTop`、`skipTaskbar`，锁定用 `setIgnoreMouseEvents(true, { forward: true })`，光标轮询决定解锁按钮是否可点；设置面板内嵌于窗口中，打开时自动扩展窗口高度
 - 自定义协议注册在 app ready 前完成（特权声明要求）
 - 后端托管区分打包模式（extraResources 可执行）与开发模式（.venv python -m uvicorn）
+- 主窗口 `backgroundThrottling: false`：窗口被全屏应用遮挡或最小化时渲染进程保持正常调度，避免后台播放音频被降频卡顿
 
 ## 3. 数据库的设计
 

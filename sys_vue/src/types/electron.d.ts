@@ -226,6 +226,8 @@ declare global {
 			showRoma: boolean
 		}) => Promise<IpcResult>
 		syncNowPlayingPosition: (payload: { position: number; playing: boolean; speed: number }) => Promise<IpcResult>
+		/** 播放期间阻止系统降频（macOS App Nap） */
+		setPlaybackActive: (active: boolean) => Promise<IpcResult>
 	}
 
 	interface Window {
