@@ -1,3 +1,8 @@
+<!--
+  歌词页面
+  职责：展示当前歌曲信息、逐字歌词与翻译/罗马音，提供字体、同步与滚动控制，并维护沉浸式视觉动效。
+  依赖：player/lyrics/ui store、useAlbumColors、audioEngine、CustomButton、FAIcon。
+-->
 <template>
 	<div class="lyric-page" :class="[
 		'lyric-page--' + animationStyle,
@@ -233,7 +238,7 @@ function initParticles() {
 		size: Math.round(Math.random() * 4 + 2),
 		delay: Math.random() * 5,
 		duration: Math.random() * 3 + 3,
-		color: ['rgba(100,180,255,0.6)', 'rgba(255,80,150,0.5)', 'rgba(180,80,255,0.5)', 'rgba(255,200,50,0.5)', 'rgba(80,220,150,0.5)'][Math.floor(Math.random() * 5)]
+		color: ['var(--album-accent-color, #4caf50)', 'var(--album-soft-color, rgba(76,175,80,0.28))', 'rgba(255,255,255,0.5)'][Math.floor(Math.random() * 3)]
 	}))
 }
 function getParticleStyle(index: number) {
@@ -685,7 +690,8 @@ onUnmounted(() => {
 	right: -10%;
 	width: 600px;
 	height: 600px;
-	background: radial-gradient(circle, rgba(33, 150, 243, 0.2), transparent 70%);
+	background: radial-gradient(circle, var(--album-soft-color, rgba(76, 175, 80, 0.28)), transparent 70%);
+	opacity: 0.22;
 	animation: blobFloat 30s ease-in-out infinite;
 	animation-delay: -5s;
 }
@@ -694,7 +700,7 @@ onUnmounted(() => {
 	left: 30%;
 	width: 400px;
 	height: 400px;
-	background: radial-gradient(circle, rgba(156, 39, 176, 0.18), transparent 70%);
+	background: radial-gradient(circle, rgba(255, 255, 255, 0.10), transparent 70%);
 	animation: blobFloat 20s ease-in-out infinite;
 	animation-delay: -10s;
 }
@@ -823,11 +829,11 @@ onUnmounted(() => {
 }
 
 /* 与当前行距离越远越淡，并带 3D 透视纵深（Apple Music 风格） */
-.lyric-page__lyric-line--near { opacity: 0.85; transform: scale(0.97); }
-.lyric-page__lyric-line--away-up { opacity: 0.7; transform: perspective(600px) rotateX(10deg) scale(0.94); }
-.lyric-page__lyric-line--away-down { opacity: 0.7; transform: perspective(600px) rotateX(-10deg) scale(0.94); }
-.lyric-page__lyric-line--far-up { opacity: 0.55; transform: perspective(600px) rotateX(22deg) scale(0.9); }
-.lyric-page__lyric-line--far-down { opacity: 0.55; transform: perspective(600px) rotateX(-22deg) scale(0.9); }
+.lyric-page__lyric-line--near { opacity: 0.9; transform: scale(0.97); }
+.lyric-page__lyric-line--away-up { opacity: 0.78; transform: perspective(600px) rotateX(6deg) scale(0.95); }
+.lyric-page__lyric-line--away-down { opacity: 0.78; transform: perspective(600px) rotateX(-6deg) scale(0.95); }
+.lyric-page__lyric-line--far-up { opacity: 0.66; transform: perspective(600px) rotateX(10deg) scale(0.92); }
+.lyric-page__lyric-line--far-down { opacity: 0.66; transform: perspective(600px) rotateX(-10deg) scale(0.92); }
 
 /* 统一 hover 表现：无拉伸动画、平面圆角背景；所有行（含当前行）完全同风格 */
 .lyric-page__lyric-line:hover {
@@ -845,11 +851,8 @@ onUnmounted(() => {
 	color: var(--color-accent-green);
 	font-weight: 600;
 	opacity: 1;
-	transform: scale(1.05);
-	text-shadow:
-		0 0 20px rgba(76, 175, 80, 0.3),
-		0 0 40px rgba(76, 175, 80, 0.15),
-		0 0 80px rgba(76, 175, 80, 0.08);
+	transform: scale(1.03);
+	text-shadow: 0 0 24px rgba(76, 175, 80, 0.22);
 }
 
 /* 当前行左侧发光指示条 */
@@ -861,9 +864,9 @@ onUnmounted(() => {
 	width: 3px;
 	height: 60%;
 	min-height: 24px;
-	background: linear-gradient(to bottom, var(--color-accent-green), #81c784);
+	background: linear-gradient(to bottom, var(--color-accent-green), var(--color-accent-green-hover));
 	border-radius: 0 3px 3px 0;
-	animation: indicatorPulse 2s ease-in-out infinite;
+	box-shadow: 0 0 8px rgba(76, 175, 80, 0.35);
 }
 .lyric-page__lyric-indicator-inner {
 	position: absolute;
@@ -873,11 +876,6 @@ onUnmounted(() => {
 	opacity: 0.5;
 	border-radius: 0 3px 3px 0;
 }
-@keyframes indicatorPulse {
-	0%, 100% { opacity: 0.8; box-shadow: 0 0 6px rgba(76,175,80,0.4); }
-	50% { opacity: 1; box-shadow: 0 0 12px rgba(76,175,80,0.6); }
-}
-
 .lyric-page__lyric-line--active .lyric-page__lyric-time,
 .lyric-page__lyric-line--active .lyric-page__play-icon {
 	color: var(--color-accent-green);
@@ -891,8 +889,8 @@ onUnmounted(() => {
 }
 .lyric-page__word--active {
 	color: var(--color-accent-green);
-	text-shadow: 0 0 12px rgba(76, 175, 80, 0.5);
-	transform: scale(1.1);
+	text-shadow: 0 0 10px rgba(76, 175, 80, 0.4);
+	transform: scale(1.06);
 }
 .lyric-page__word--active::after {
 	content: '';
@@ -913,13 +911,13 @@ onUnmounted(() => {
 /* ===== 7. 翻译/罗马音 ===== */
 .lyric-page__lyric-translation {
 	font-size: 0.85em;
-	opacity: 0.7;
+	opacity: 0.85;
 	margin-top: 2px;
 	color: var(--color-content-secondary);
 }
 .lyric-page__lyric-roma {
 	font-size: 0.8em;
-	opacity: 0.55;
+	opacity: 0.7;
 	margin-top: 1px;
 	color: var(--color-content-tertiary);
 }
@@ -956,10 +954,11 @@ onUnmounted(() => {
 .lyric-page__ghost-btn {
 	background: transparent;
 	border: none;
-	padding: 3px 8px;
+	min-height: 26px;
+	padding: 4px 10px;
 	border-radius: 6px;
-	font-size: 11px;
-	line-height: 1.4;
+	font-size: 12px;
+	line-height: 1.35;
 	color: var(--color-content-tertiary);
 	font-variant-numeric: tabular-nums;
 	cursor: pointer;
@@ -974,7 +973,7 @@ onUnmounted(() => {
 }
 .lyric-page__control-divider {
 	width: 1px;
-	height: 14px;
+	height: 18px;
 	background: rgba(255, 255, 255, 0.08);
 	flex-shrink: 0;
 }
@@ -1047,8 +1046,11 @@ onUnmounted(() => {
 	transform: translate(-50%, -50%);
 	background: conic-gradient(
 		from 0deg,
-		#e53935, #ef5350, #e53935, #c62828,
-		#ef5350, #e53935, #b71c1c, #e53935
+		var(--album-accent-color, #4caf50),
+		var(--album-soft-color, rgba(76, 175, 80, 0.28)),
+		var(--album-accent-color, #4caf50),
+		rgba(255, 255, 255, 0.18),
+		var(--album-accent-color, #4caf50)
 	);
 	box-shadow: inset 0 1px 3px rgba(255,255,255,0.2);
 	z-index: 3;
@@ -1240,20 +1242,20 @@ onUnmounted(() => {
 }
 .lyric-page__ripple-ring--1 {
 	width: 300px; height: 300px;
-	border: 2.5px solid rgba(100,200,255,0.35);
-	box-shadow: 0 0 20px rgba(100,200,255,0.12), inset 0 0 20px rgba(100,200,255,0.05);
+	border: 2.5px solid var(--album-accent-color, #4caf50);
+	box-shadow: 0 0 20px var(--album-soft-color, rgba(76, 175, 80, 0.12));
 	animation: rippleExpand 3.5s ease-out infinite;
 }
 .lyric-page__ripple-ring--2 {
 	width: 350px; height: 350px;
-	border: 2px solid rgba(200,100,255,0.28);
-	box-shadow: 0 0 20px rgba(200,100,255,0.10), inset 0 0 20px rgba(200,100,255,0.04);
+	border: 2px solid var(--album-soft-color, rgba(76, 175, 80, 0.28));
+	box-shadow: 0 0 20px var(--album-soft-color, rgba(76, 175, 80, 0.10));
 	animation: rippleExpand 3.5s ease-out 1.2s infinite;
 }
 .lyric-page__ripple-ring--3 {
 	width: 400px; height: 400px;
-	border: 2px solid rgba(255,100,150,0.22);
-	box-shadow: 0 0 20px rgba(255,100,150,0.08), inset 0 0 20px rgba(255,100,150,0.03);
+	border: 2px solid rgba(255, 255, 255, 0.18);
+	box-shadow: 0 0 20px rgba(255, 255, 255, 0.06);
 	animation: rippleExpand 3.5s ease-out 2.4s infinite;
 }
 @keyframes rippleExpand {
