@@ -2,7 +2,8 @@
 // 播放 URL 有时效性，不写入本缓存；渲染层在缓存命中后另行批量获取
 import { getDb, stmt } from "./db"
 
-const CACHE_VERSION = 1
+// 需与渲染层 PLAYLIST_CACHE_VERSION 保持一致，版本不同会被渲染层判为失效
+const CACHE_VERSION = 2
 const MAX_PLAYLIST_CACHE_PER_USER = 50
 
 interface PlaylistCacheRow {

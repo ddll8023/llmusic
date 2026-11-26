@@ -74,6 +74,43 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
     }
   }
 
+  /** 回写用户歌单列表缓存，使侧边栏数量在重启后与最新数据一致 */
+  async function persistUserPlaylistsCache(userKey: string) {
+    try {
+      await window.electronAPI.saveQQUserPlaylistsCache({
+        userKey,
+        // 展开为普通对象，避免把响应式代理传给 IPC 导致结构化克隆失败
+        playlists: userPlaylists.value.map((p) => ({ ...p })),
+        total: playlistsTotal.value,
+      })
+    } catch (e) {
+      console.error('保存 QQ 用户歌单列表缓存失败:', e)
+    }
+  }
+
+  /** 用歌单歌曲接口返回的最新总数同步用户歌单元数据，避免数量停留在收藏前 */
+  function syncPlaylistSongCount(playlistId: number, total: number, userKey = getCurrentUserKey()) {
+    const entry = userPlaylists.value.find((p) => p.id === playlistId)
+    if (!entry || entry.songCount === total) return
+    entry.songCount = total
+    void persistUserPlaylistsCache(userKey)
+  }
+
+  /** 轻量获取歌单最新总数（仅取单页 1 首），用于收藏后刷新数量；失败返回 null */
+  async function fetchPlaylistTotal(playlistId: number, userKey: string): Promise<number | null> {
+    try {
+      const res =
+        playlistId === likedPlaylistId.value
+          ? await getUserLikedSongs(1, 1)
+          : await getPlaylistSongs(playlistId, 1, 1)
+      if (getCurrentUserKey() !== userKey) return null
+      return res.data.total ?? null
+    } catch (e) {
+      console.error('获取 QQ 歌单最新数量失败:', e)
+      return null
+    }
+  }
+
   // ========== Actions：用户歌单 ==========
 
   async function loadUserPlaylists() {
@@ -157,6 +194,7 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
   /**
    * 加载歌单全部歌曲
    * `force` 跳过缓存全量重拉；`silent` 为后台静默更新，不进入加载态、不清空当前列表
+   * 拉取成功后用接口 total 同步用户歌单数量，并回写用户歌单列表缓存
    */
   async function loadAllPlaylistSongs(
     playlistId: number,
@@ -241,6 +279,8 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
       if (getCurrentUserKey() !== userKey) return
 
       playlistCache.value.set(playlistId, { songs, total })
+      // 歌曲接口的 total 是当前最权威数量，同步用户歌单元数据，侧边栏不再显示收藏前数量
+      syncPlaylistSongCount(playlistId, total, userKey)
       if (currentPlaylistId.value === playlistId || !silent) {
         currentPlaylistId.value = playlistId
         currentPlaylistSongs.value = songs
@@ -293,8 +333,9 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
   }
 
   /**
-   * 使指定歌单的本地缓存失效（远端写入后调用）
-   * 正在查看该歌单时后台静默刷新，避免继续展示旧曲目与旧数量
+   * 远端写入后使目标歌单缓存失效，并同步用户歌单数量
+   * 正在查看该歌单时后台静默刷新整份歌单，由返回的 total 同步数量；
+   * 非当前查看时只取单页最新 total 同步数量，避免继续展示旧曲目与旧数量
    */
   async function invalidatePlaylistCache(playlistId: number) {
     playlistCache.value.delete(playlistId)
@@ -305,8 +346,16 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
       console.error('删除 QQ 歌单缓存失败:', e)
     }
     if (currentPlaylistId.value === playlistId) {
+      // 正在查看时静默重拉，total 会随整份数据一起同步到用户歌单元数据
       void loadAllPlaylistSongs(playlistId, { force: true, silent: true })
+      return
     }
+    // 非当前查看时只取最新总数，避免为一次收藏拉取整份歌单
+    void fetchPlaylistTotal(playlistId, userKey).then((total) => {
+      if (total !== null && getCurrentUserKey() === userKey) {
+        syncPlaylistSongCount(playlistId, total, userKey)
+      }
+    })
   }
 
   async function clearAllCache(userKey?: string) {

@@ -181,7 +181,7 @@ function handleActionClick(key: string) {
   <div class="h-full flex flex-col bg-surface-base text-content-base overflow-hidden">
     <ContentHeader
       :title="currentPlaylist?.title || '歌单详情'"
-      :meta-text="`${filteredSongs.length} / ${currentPlaylist?.songCount || 0} 首歌曲`"
+      :meta-text="`${filteredSongs.length} / ${qqmusicStore.currentPlaylistTotal || currentPlaylist?.songCount || 0} 首歌曲`"
       :show-search="true"
       :manual-search="true"
       :search-value="searchTerm"
