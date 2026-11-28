@@ -29,7 +29,7 @@ const platforms = {
 
 /** 前置产物校验：缺任何一项都停下，不打出缺后端或空前端的包。 */
 function assertPreflightArtifacts(platform, arch) {
-	const backendBinary = resolve(repoRoot, "backend", "dist", platform.argument === "--win" ? "backend.exe" : "backend")
+	const backendBinary = resolve(repoRoot, "backend", "dist", "backend", platform.argument === "--win" ? "backend.exe" : "backend")
 	if (!existsSync(backendBinary) || statSync(backendBinary).size === 0) {
 		throw new Error(`缺少后端可执行文件：${backendBinary}；请先运行 npm run build:backend。`)
 	}

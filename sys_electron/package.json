@@ -14,7 +14,7 @@
 		"type-check": "tsc --noEmit",
 		"build": "npm --prefix ../sys_vue run build",
 		"clean:backend": "node -e \"require('fs').rmSync('../backend/dist',{recursive:true,force:true})\"",
-		"build:backend": "npm run clean:backend && uv run --directory ../backend --group build pyinstaller --noconfirm --clean --onefile --name backend --distpath dist entry.py",
+		"build:backend": "npm run clean:backend && uv run --directory ../backend --group build pyinstaller --noconfirm --clean --name backend --distpath dist entry.py",
 		"clean:dist-ts": "node -e \"require('fs').rmSync('dist-ts',{recursive:true,force:true})\"",
 		"build:all": "npm run clean:dist-ts && npm run build && npm run build:backend && npm run tsc",
 		"postinstall": "electron-builder install-app-deps",
@@ -51,11 +51,8 @@
 		],
 		"extraResources": [
 			{
-				"from": "../backend/dist",
-				"to": "backend",
-				"filter": [
-					"backend*"
-				]
+				"from": "../backend/dist/backend",
+				"to": "backend"
 			},
 			{
 				"from": "../sys_vue/src/assets/tray-icon.png",
