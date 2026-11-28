@@ -10,7 +10,7 @@
  * 不读 ELECTRON_MIRROR，因此下面的镜像兜底不会影响原生模块的源码编译。
  */
 import { spawnSync } from "node:child_process"
-import { existsSync, readFileSync, rmSync, statSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -125,4 +125,11 @@ const result = spawnSync(
 )
 if (result.error) throw result.error
 if (result.status !== 0) process.exit(result.status ?? 1)
+
+// macOS 的 zip target 会固定生成差分更新元数据（*.zip.blockmap），与应用内是否启用自动更新无关；
+// 自动更新已下线，出包后清掉，避免无用资产随 release/ 一起分发。
+for (const name of readdirSync(releaseDir)) {
+	if (name.endsWith(".blockmap")) rmSync(resolve(releaseDir, name), { force: true })
+}
+
 console.log(`便携产物已生成：${releaseDir}`)
