@@ -280,12 +280,12 @@ function createWindow(): BrowserWindow {
 	}
 
 	// 渲染层 console 的 warning/error 转发落盘：文件日志只劫持主进程 console，界面侧问题此前无日志可查
-	mainWindow.webContents.on("console-message", (_event, details) => {
-		if (details.level < 2) {
+	mainWindow.webContents.on("console-message", (event) => {
+		if (event.level !== "warning" && event.level !== "error") {
 			return
 		}
-		const levelText = details.level === 3 ? "ERROR" : "WARN"
-		console.log(`[Renderer:${levelText}] ${details.message} (${details.sourceUrl}:${details.lineNumber})`)
+		const levelText = event.level === "error" ? "ERROR" : "WARN"
+		console.log(`[Renderer:${levelText}] ${event.message} (${event.sourceId}:${event.lineNumber})`)
 	})
 
 	return mainWindow

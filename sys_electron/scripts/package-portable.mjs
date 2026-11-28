@@ -94,8 +94,14 @@ const arch = process.arch
 
 assertPreflightArtifacts(platform, arch)
 
-// 清空上次产物，避免旧的安装器或其它架构包混进 release/ 一起分发。
-rmSync(releaseDir, { recursive: true, force: true })
+// 只清理上次的构建产物，避免旧的安装器或其它架构包混进 release/ 一起分发；
+// data/ 是便携数据目录（含数据库、凭证、日志），与其余未知文件一并原位保留，不随出包删除。
+const buildOutputNames = ["mac", "mac-arm64", "mac-universal", "win-unpacked", "win-ia32-unpacked", "builder-debug.yml", "builder-effective-config.yaml"]
+for (const name of readdirSync(releaseDir)) {
+	if (buildOutputNames.includes(name) || name.endsWith(".zip") || name.endsWith(".blockmap")) {
+		rmSync(resolve(releaseDir, name), { recursive: true, force: true })
+	}
+}
 
 const env = { ...process.env }
 

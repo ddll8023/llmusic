@@ -21,25 +21,68 @@ export const useAuthStore = defineStore('auth', () => {
 	let pollTimer: ReturnType<typeof setInterval> | null = null
 	// 并发去重：启动期多处同时 initAuth 只发一次请求
 	let initAuthPromise: Promise<void> | null = null
+	// 启动期后台重试：后端就绪可能晚于渲染层挂载（打包态 PyInstaller 解压需数十秒），
+	// 查询失败不阻塞界面，窗口对齐主进程 45 秒后端就绪超时，恢复后自动刷新登录态
+	const INIT_AUTH_RETRY_INTERVAL_MS = 1500
+	const INIT_AUTH_RETRY_DEADLINE_MS = 45000
+	let retryTimer: ReturnType<typeof setTimeout> | null = null
+	let retryDeadline = 0
+
+	async function fetchLoginStatusOnce() {
+		const res = await getLoginStatus()
+		const data = res.data
+		isLoggedIn.value = data.is_logged_in
+		isExpired.value = data.is_expired || false
+		if (data.is_logged_in) {
+			userInfo.value = {
+				music_id: data.music_id,
+				encrypt_uin: data.encrypt_uin,
+				login_type: data.login_type,
+			}
+		}
+	}
+
+	function scheduleStartupRetry() {
+		if (retryTimer) return
+		if (retryDeadline === 0) {
+			retryDeadline = Date.now() + INIT_AUTH_RETRY_DEADLINE_MS
+		}
+		if (Date.now() >= retryDeadline) {
+			retryDeadline = 0
+			return
+		}
+		retryTimer = setTimeout(() => {
+			retryTimer = null
+			fetchLoginStatusOnce()
+				.then(() => {
+					// 重试成功即结束本轮自愈窗口
+					retryDeadline = 0
+				})
+				.catch(() => {
+					scheduleStartupRetry()
+				})
+		}, INIT_AUTH_RETRY_INTERVAL_MS)
+	}
+
+	function stopStartupRetry() {
+		if (retryTimer) {
+			clearTimeout(retryTimer)
+			retryTimer = null
+		}
+		retryDeadline = 0
+	}
 
 	function initAuth() {
 		if (initAuthPromise) return initAuthPromise
 		initAuthPromise = (async () => {
 			try {
-				const res = await getLoginStatus()
-				const data = res.data
-				isLoggedIn.value = data.is_logged_in
-				isExpired.value = data.is_expired || false
-				if (data.is_logged_in) {
-					userInfo.value = {
-						music_id: data.music_id,
-						encrypt_uin: data.encrypt_uin,
-						login_type: data.login_type,
-					}
-				}
+				await fetchLoginStatusOnce()
+				// 查询成功说明后端已可达，结束未完成的自愈窗口，避免多余的重复请求
+				stopStartupRetry()
 			} catch {
 				isLoggedIn.value = false
 				isExpired.value = false
+				scheduleStartupRetry()
 			} finally {
 				initAuthPromise = null
 			}
@@ -104,6 +147,7 @@ export const useAuthStore = defineStore('auth', () => {
 
 	async function logout() {
 		stopPolling()
+		stopStartupRetry()
 		// 先记录当前账号，供清空在线歌单缓存使用（后面会重置 userInfo）
 		const userKey = String(userInfo.value.music_id || userInfo.value.encrypt_uin || 'anonymous')
 		try {
