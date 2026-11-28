@@ -31,6 +31,7 @@ export const useAuthStore = defineStore('auth', () => {
 	async function fetchLoginStatusOnce() {
 		const res = await getLoginStatus()
 		const data = res.data
+		const wasLoggedIn = isLoggedIn.value
 		isLoggedIn.value = data.is_logged_in
 		isExpired.value = data.is_expired || false
 		if (data.is_logged_in) {
@@ -38,6 +39,12 @@ export const useAuthStore = defineStore('auth', () => {
 				music_id: data.music_id,
 				encrypt_uin: data.encrypt_uin,
 				login_type: data.login_type,
+			}
+			// 登录态从未登录转为已登录（启动自愈/扫码成功）时统一触发歌单加载
+			if (!wasLoggedIn) {
+				void import('./qqmusic').then(({ useQqmusicStore }) => {
+					useQqmusicStore().loadUserPlaylists()
+				})
 			}
 		}
 	}
@@ -123,12 +130,8 @@ export const useAuthStore = defineStore('auth', () => {
 				}
 
 				if (data.status === 'done') {
+					// 歌单加载由 initAuth 的登录态转变统一触发，此处不再重复调用
 					await initAuth()
-
-					// 登录成功后自动加载 QQ 音乐歌单
-					const { useQqmusicStore } = await import('./qqmusic')
-					const qqmusicStore = useQqmusicStore()
-					qqmusicStore.loadUserPlaylists()
 				}
 			} catch (e) {
 				qrStatus.value = 'error'

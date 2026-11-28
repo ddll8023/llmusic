@@ -114,6 +114,8 @@ export const useQqmusicStore = defineStore('qqmusic', () => {
   // ========== Actions：用户歌单 ==========
 
   async function loadUserPlaylists() {
+    // 防重入：登录态转变与挂载时的调用可能并发，加载中直接跳过（loading 在各路径 finally 复位）
+    if (playlistsLoading.value) return
     const userKey = getCurrentUserKey()
     playlistsLoading.value = true
 
