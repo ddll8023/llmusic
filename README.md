@@ -38,6 +38,7 @@
 <数据目录>/
 ├── llmusic.db
 ├── credential/credential.json
+├── logs/electron-main.log
 ├── logs/operation.log
 ├── logs/runtime.log
 └── transcode-cache/
@@ -57,7 +58,6 @@ llmusic/
 ├── release/          # 打包产物输出（免安装 zip）
 ├── scripts/          # 开发启动与便携包构建脚本（start-dev / package-mac / package-win）
 ├── build.bat         # Windows 一键便携包构建
-├── CLAUDE.md         # AI 开发指南
 ├── README.md
 └── package.json      # 根调度脚本
 ```

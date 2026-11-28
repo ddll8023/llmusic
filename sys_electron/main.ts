@@ -28,6 +28,10 @@ import { SUPPORTED_AUDIO_EXTENSIONS } from "./constants/formats"
 import { BACKEND_HOST, BACKEND_PORT } from "./constants/backend"
 import type { BackendState, AppState } from "./types"
 import { configureAppDataPath } from "./utils/appData"
+import { installFileLogger } from "./utils/logger"
+
+// 文件日志：尽早安装，保证全局异常兜底与后续 console 输出落盘
+installFileLogger()
 
 // 全局异常兜底：仅记录日志，不主动退出
 process.on("uncaughtException", (err: Error) => {
