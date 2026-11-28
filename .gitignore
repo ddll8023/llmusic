@@ -17,6 +17,7 @@ backend/.conda
 backend/.venv
 backend/app/credential/credential.json
 backend/logs/
+backend/backend.spec
 .dev-data/
 
 sys_vue/node_modules
