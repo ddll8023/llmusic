@@ -15,17 +15,15 @@
 		"build": "npm --prefix ../sys_vue run build",
 		"clean:backend": "node -e \"require('fs').rmSync('../backend/dist',{recursive:true,force:true})\"",
 		"build:backend": "npm run clean:backend && uv run --directory ../backend --group build pyinstaller --noconfirm --clean --onefile --name backend --distpath dist entry.py",
-		"clean:release": "node -e \"require('fs').rmSync('../release',{recursive:true,force:true})\"",
+		"clean:dist-ts": "node -e \"require('fs').rmSync('dist-ts',{recursive:true,force:true})\"",
+		"build:all": "npm run clean:dist-ts && npm run build && npm run build:backend && npm run tsc",
 		"postinstall": "electron-builder install-app-deps",
-		"pack": "node scripts/pack.cjs",
-		"dist": "npm run build && npm run build:backend && npm run tsc && npm run pack",
-		"dist:dir": "npm run build && npm run build:backend && npm run tsc && npm run pack -- --win --dir",
-		"dist:mac": "npm run build && npm run build:backend && npm run tsc && npm run pack -- --mac",
-		"dist:win": "npm run build && npm run build:backend && npm run tsc && npm run pack -- --win"
+		"package:portable": "node scripts/package-portable.mjs",
+		"package:win": "node scripts/package-portable.mjs --win",
+		"package:mac": "node scripts/package-portable.mjs --mac"
 	},
 	"dependencies": {
 		"better-sqlite3": "^12.2.0",
-		"electron-updater": "^6.8.9",
 		"ffmpeg-static": "^5.2.0",
 		"ffprobe-static": "^3.1.0",
 		"fluent-ffmpeg": "^2.1.3",
@@ -39,7 +37,6 @@
 		"concurrently": "^8.2.2",
 		"electron": "^36.5.0",
 		"electron-builder": "^26.0.12",
-		"js-yaml": "^4.3.1",
 		"typescript": "^6.0.3",
 		"wait-on": "^7.2.0"
 	},
@@ -50,14 +47,9 @@
 			"output": "../release"
 		},
 		"files": [
-			"dist-ts/**/*",
-			"!dist-ts/services/updateHelper.js"
+			"dist-ts/**/*"
 		],
 		"extraResources": [
-			{
-				"from": "dist-ts/services/updateHelper.js",
-				"to": "update-helper/main.js"
-			},
 			{
 				"from": "../backend/dist",
 				"to": "backend",
@@ -125,34 +117,23 @@
 			}
 		],
 		"artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
-		"publish": [
-			{
-				"provider": "github",
-				"owner": "ddll8023",
-				"repo": "llmusic",
-				"releaseType": "release"
-			}
-		],
 		"win": {
 			"target": [
-				"nsis",
-				"zip"
+				{
+					"target": "zip",
+					"arch": [
+						"x64"
+					]
+				}
 			],
 			"icon": "build/icon.ico"
 		},
 		"mac": {
 			"target": [
-				"dmg",
 				"zip"
 			],
-			"icon": "build/icon.icns"
-		},
-		"nsis": {
-			"oneClick": false,
-			"allowToChangeInstallationDirectory": true,
-			"createDesktopShortcut": true,
-			"createStartMenuShortcut": true,
-			"shortcutName": "LLMusic"
+			"icon": "build/icon.icns",
+			"identity": "-"
 		}
 	},
 	"allowScripts": {

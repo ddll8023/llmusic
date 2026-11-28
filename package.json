@@ -12,10 +12,9 @@
 		"build": "npm --prefix sys_vue run build",
 		"build:backend": "npm --prefix sys_electron run build:backend",
 		"build:electron": "npm --prefix sys_electron run tsc",
-		"pack": "npm --prefix sys_electron run pack",
-		"dist": "npm --prefix sys_electron run dist",
-		"dist:mac": "npm --prefix sys_electron run dist:mac",
-		"dist:win": "npm --prefix sys_electron run dist:win"
+		"package:portable": "npm --prefix sys_electron run build:all && npm --prefix sys_electron run package:portable",
+		"package:win": "npm --prefix sys_electron run build:all && npm --prefix sys_electron run package:win",
+		"package:mac": "npm --prefix sys_electron run build:all && npm --prefix sys_electron run package:mac"
 	},
 	"keywords": [],
 	"author": "",

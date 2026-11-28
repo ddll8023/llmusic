@@ -3,7 +3,6 @@ import { registerIPC, unregisterAll } from "../utils/ipc/ipcWrapper"
 // 系统相关处理器
 import { createWindowHandlers } from "./system/windowHandlers"
 import { createDesktopLyricHandlers } from "./system/desktopLyricHandlers"
-import { createUpdateHandlers } from "./system/updateHandlers"
 import { createPlaybackPowerHandlers } from "./system/playbackPowerHandlers"
 
 // 扫描相关处理器
@@ -42,7 +41,6 @@ function setupIpcHandlers(mainWindow: Electron.BrowserWindow): () => void {
 		createOnlinePlaylistCacheHandlers(),
 		createDownloadHandlers(mainWindow),
 		createDesktopLyricHandlers(),
-		createUpdateHandlers(),
 		createPlaybackPowerHandlers(),
 	]
 

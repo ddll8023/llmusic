@@ -84,12 +84,6 @@ const CHANNELS = {
 	NOW_PLAYING_UPDATE: "now-playing-update",
 	NOW_PLAYING_POSITION: "now-playing-position",
 	PLAYBACK_SET_ACTIVE: "playback-set-active",
-	// --- 应用更新 ---
-	UPDATE_GET_STATUS: "update-get-status",
-	UPDATE_CHECK: "update-check",
-	UPDATE_DOWNLOAD: "update-download",
-	UPDATE_INSTALL: "update-install",
-	UPDATE_STATUS_CHANGED: "update-status-changed",
 } as const
 
 /**
@@ -246,14 +240,6 @@ const compatAPI: Record<string, unknown> = {
 	syncNowPlayingPosition: (payload: Record<string, unknown>) => ipcRenderer.invoke(CHANNELS.NOW_PLAYING_POSITION, payload),
 	// 播放期间阻止系统降频（macOS App Nap）
 	setPlaybackActive: (active: boolean) => ipcRenderer.invoke(CHANNELS.PLAYBACK_SET_ACTIVE, active),
-
-	// 应用更新
-	getUpdateStatus: () => ipcRenderer.invoke(CHANNELS.UPDATE_GET_STATUS),
-	checkForUpdates: () => ipcRenderer.invoke(CHANNELS.UPDATE_CHECK),
-	downloadUpdate: () => ipcRenderer.invoke(CHANNELS.UPDATE_DOWNLOAD),
-	installUpdate: () => ipcRenderer.invoke(CHANNELS.UPDATE_INSTALL),
-	onUpdateStatus: (callback: (...args: unknown[]) => void) =>
-		createListener(CHANNELS.UPDATE_STATUS_CHANGED, callback),
 }
 
 // 安全地暴露主进程的API给渲染进程

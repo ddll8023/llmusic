@@ -54,25 +54,6 @@ declare global {
 		height: number
 	}
 
-	// ---- 应用更新 ----
-	type AppUpdateStatusName =
-		| 'idle'
-		| 'checking'
-		| 'not-available'
-		| 'available'
-		| 'downloading'
-		| 'downloaded'
-		| 'error'
-
-	interface AppUpdateStatus {
-		status: AppUpdateStatusName
-		currentVersion: string
-		version?: string
-		progress?: number
-		error?: string
-		releaseNotes?: string
-	}
-
 	// ---- QQ 在线歌单缓存 ----
 	interface QQPlaylistCachePayload {
 		version: number
@@ -97,13 +78,6 @@ declare global {
 		/** 查询当前窗口是否处于最大化状态 */
 		isWindowMaximized: () => Promise<IpcResult<{ maximized?: boolean }>>
 		showWindow: () => Promise<IpcResult>
-
-		// ── 应用更新 ──
-		getUpdateStatus: () => Promise<IpcResult<AppUpdateStatus>>
-		checkForUpdates: () => Promise<IpcResult<AppUpdateStatus>>
-		downloadUpdate: () => Promise<IpcResult<AppUpdateStatus>>
-		installUpdate: () => Promise<IpcResult<AppUpdateStatus>>
-		onUpdateStatus: (callback: (status: AppUpdateStatus) => void) => () => void
 
 		// ── 导航 ──
 		onOpenAudioFile: (callback: (filePath: string) => void) => () => void

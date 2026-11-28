@@ -11,7 +11,6 @@ const LEGACY_ENTRIES = [
 	"llmusic.db",
 	"llmusic.db-shm",
 	"llmusic.db-wal",
-	".updaterId",
 ]
 
 type ResolveAppDataOptions = {

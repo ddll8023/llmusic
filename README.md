@@ -54,9 +54,9 @@ llmusic/
 ├── sys_electron/     # Electron 主进程（窗口、IPC、本地处理）
 ├── 规范文档/         # 开发规范文档
 ├── doc/              # 项目说明文档
-├── release/          # 打包产物输出
-├── scripts/          # 开发启动脚本（start-dev.command / start-dev.cmd）
-├── build.bat         # 一键打包脚本
+├── release/          # 打包产物输出（免安装 zip）
+├── scripts/          # 开发启动与便携包构建脚本（start-dev / package-mac / package-win）
+├── build.bat         # Windows 一键便携包构建
 ├── CLAUDE.md         # AI 开发指南
 ├── README.md
 └── package.json      # 根调度脚本
@@ -130,36 +130,35 @@ npm ci --prefix sys_electron
 uv sync --directory backend --group build
 ```
 
-在目标平台执行原生构建，避免把错误架构的 PyInstaller 后端带入安装包：
+只产出免安装 zip：整份程序目录拷走即用，应用数据固定留在程序目录的 `data/` 下。
+在目标平台执行原生构建，避免把错误架构的 PyInstaller 后端与 `better-sqlite3` 原生模块带进包：
 
 ```bash
-# 当前 macOS 架构（本机为 arm64）
-npm run dist:mac
+# 当前主机对应的平台与架构
+npm run package:portable
 
-# Windows x64（在 Windows x64 runner 或本机执行）
-npm run dist:win
+# 指定平台（必须是当前主机；Windows 只有 x64）
+npm run package:win
+npm run package:mac
 ```
 
-`build.bat` 等价于 `npm run dist:win`。macOS x64 应在 x64 runner 上执行：
-
-```bash
-npm --prefix sys_electron run dist:mac -- --x64
-```
+双击入口：`scripts/package-mac.command`（macOS）与 `scripts/package-win.cmd`（Windows），`build.bat` 等价于 `npm run package:win`。macOS 的 arm64 与 x64 各自在对应架构主机上出包。
 
 产物输出到 `release/`：
 
 | 平台 | 架构 | 产物 |
 |---|---|---|
-| macOS | arm64 / x64 | DMG、ZIP |
-| Windows | x64 | NSIS 安装包、ZIP |
+| macOS | arm64 / x64 | `LLMusic-<version>-mac-<arch>.zip`（顶层为 `LLMusic.app`） |
+| Windows | x64 | `LLMusic-<version>-win-x64.zip`（解压即得程序文件夹） |
 
-打包默认不上传 Release，也不启用签名或公证。仓库提供 `.github/workflows/release.yml`，推送 `v*` 标签后由 macOS/Windows 原生 runner 构建并创建 GitHub Release；签名凭据需通过 CI Secrets 单独配置。
+`release/` 下同时保留未压缩的 `mac-arm64/`、`mac-x64/`、`win-unpacked/` 目录，可直接拷贝使用，zip 只用于传输。
 
-### 自动更新
+打包不上传 Release，也不做开发者证书签名与公证。仓库提供 `.github/workflows/release.yml`，推送 `v*` 标签后由 macOS/Windows 原生 runner 分别构建并创建 GitHub Release；macOS 使用 ad-hoc 签名（`mac.identity: "-"`）。
 
-设置页可手动检查、下载并重启安装。发布新版本时需同步更新根目录和 `sys_electron/package.json` 的版本号，并推送同名 `v<version>` 标签；CI 会生成 Windows `latest.yml` 和合并后的 macOS `latest-mac.yml` 更新元数据（需同时包含 arm64 与 x64 两套资产）。
+### 已知限制
 
-- **Windows**：使用 `electron-updater` + NSIS，未配置发布者签名时不校验签名，可正常更新未签名产物。
-- **macOS**：发布包未做 Apple 代码签名，不使用 Squirrel.Mac，改为自定义更新链路——通过 GitHub Releases API 检查版本、下载对应架构的 ZIP 并校验 SHA-512，然后由独立更新助手（`Resources/update-helper/main.js`）等待主进程退出、解压、原子替换 `.app` 并重启，失败自动回滚。应用位于 `/Applications` 等不可写目录时，替换会弹出 macOS 管理员授权；旧版本备份保留在 userData 的 `update-backups/` 下，历史备份与下载包会自动清理（保留 7 天）。
+- macOS 包为 ad-hoc 签名、未公证：首次打开需右键「打开」，或执行 `xattr -dr com.apple.quarantine <App>.app`。
+- 程序放在 `Program Files`、`/Applications` 等不可写目录时，数据目录回退到系统默认位置并给出提示；要便携就把程序放到有写权限的目录。
+- Windows 免安装包不注册文件关联（无安装器写注册表），macOS 的文件关联写在 `Info.plist` 中、随 `.app` 生效。
+- 应用内不再提供自动更新：升级即用新版本 zip 覆盖程序文件，`data/` 目录保留不动。
 
-macOS 未签名应用首次启动仍可能触发 Gatekeeper 提示，属于 macOS 安全策略，更新链路无法绕过。
