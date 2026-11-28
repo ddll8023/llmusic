@@ -41,6 +41,10 @@ process.on("unhandledRejection", (reason: unknown) => {
 	console.error("[Main] unhandledRejection:", reason)
 })
 
+// 增大 macOS CoreAudio 输出缓冲（默认 256 帧约 5.8ms，高 CPU 争抢下回调延迟即欠载爆音）；
+// 4096 帧约 93ms 余量，本地 llmusic:// 与在线 CDN 共用同一输出流，均受益
+app.commandLine.appendSwitch("audio-buffer-size", "4096")
+
 // llmusic:// 音频流协议：特权声明必须在 app ready 之前完成
 protocol.registerSchemesAsPrivileged([
 	{
