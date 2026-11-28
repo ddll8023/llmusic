@@ -72,12 +72,19 @@ async def get_login_status():
 
     credential = Credential.model_validate(credential_dict)
 
+    # 与 ensure_credential_fresh 同口径的本地到期判定：进入刷新提前窗口即视为过期，
+    # 不再硬编码 False，避免凭证已失效时仍向前端报告「已登录、未过期」
+    is_expired = False
+    if credential.musickey_create_time and credential.key_expires_in:
+        expires_at = credential.musickey_create_time + credential.key_expires_in
+        is_expired = int(time.time()) >= expires_at - CREDENTIAL_REFRESH_AHEAD_SECONDS
+
     return {
         "is_logged_in": True,
         "music_id": credential.musicid or 0,
         "encrypt_uin": credential.encrypt_uin or "",
         "login_type": credential.login_type or 0,
-        "is_expired": False,
+        "is_expired": is_expired,
     }
 
 

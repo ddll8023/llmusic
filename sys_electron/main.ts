@@ -263,6 +263,8 @@ function createWindow(): BrowserWindow {
 			// 窗口被全屏应用遮挡时仍保持正常调度，避免后台播放音频出现卡顿
 			backgroundThrottling: false,
 		},
+		// macOS 未聚焦窗口的首次点击直达页面：自绘标题栏无未聚焦提示，避免切回窗口后首击被吞
+		acceptFirstMouse: true,
 	})
 
 	if (app.isPackaged) {
@@ -276,6 +278,15 @@ function createWindow(): BrowserWindow {
 	if (!app.isPackaged) {
 		mainWindow.webContents.openDevTools()
 	}
+
+	// 渲染层 console 的 warning/error 转发落盘：文件日志只劫持主进程 console，界面侧问题此前无日志可查
+	mainWindow.webContents.on("console-message", (_event, details) => {
+		if (details.level < 2) {
+			return
+		}
+		const levelText = details.level === 3 ? "ERROR" : "WARN"
+		console.log(`[Renderer:${levelText}] ${details.message} (${details.sourceUrl}:${details.lineNumber})`)
+	})
 
 	return mainWindow
 }

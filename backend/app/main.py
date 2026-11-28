@@ -58,7 +58,9 @@ async def operation_log_middleware(request: Request, call_next):
     """业务请求前自动刷新凭证，并记录重要网络请求"""
     path = request.url.path
 
-    if path.startswith("/api/v1/qqmusic"):
+    # 登录流程（/auth/*）不依赖旧凭证：跳过刷新，避免扫码轮询每次先打一次注定失败的上游刷新；
+    # /auth/status 在 get_login_status 内自带刷新调用
+    if path.startswith("/api/v1/qqmusic") and not path.startswith("/api/v1/qqmusic/auth"):
         await services_auth.ensure_credential_fresh()
 
     if path.startswith("/api/v1/qqmusic") and not path.startswith("/api/v1/operation-log"):

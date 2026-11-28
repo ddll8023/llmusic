@@ -107,6 +107,7 @@
 - 自定义协议注册在 app ready 前完成（特权声明要求）
 - 后端托管区分打包模式（extraResources 可执行）与开发模式（.venv python -m uvicorn）
 - 主窗口 `backgroundThrottling: false`：窗口被全屏应用遮挡或最小化时渲染进程保持正常调度，避免后台播放音频被降频卡顿
+- 主窗口 `acceptFirstMouse: true`：macOS 未聚焦窗口的首次点击直达页面，无边框自绘标题栏无未聚焦提示，避免切回窗口后首击被吞
 
 ## 3. 数据库的设计
 
