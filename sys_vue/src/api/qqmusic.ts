@@ -186,11 +186,13 @@ export interface FmSong {
 
 export interface FmTracksData {
   result: FmSong[]
+  /** 雷达是否还有下一批，false 时下次从第 1 页重新生成 */
+  hasMore: boolean
 }
 
-/** 获取一批私人FM 推荐（后端单次返回 5 首） */
-export function getFmTracks() {
-  return post<FmTracksData>('/recommend/fm/tracks')
+/** 获取一批私人FM 推荐（雷达模式，page 递增续流，耗尽后回绕） */
+export function getFmTracks(page = 1) {
+  return post<FmTracksData>('/recommend/fm/tracks', { page })
 }
 
 /** 收藏歌曲到指定歌单（“我喜欢的音乐”传 playlistId=201） */

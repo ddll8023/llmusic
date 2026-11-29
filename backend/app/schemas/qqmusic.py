@@ -100,6 +100,11 @@ class FmDislikeRequest(BaseModel):
     songId: int = Field(..., description="歌曲 ID")
 
 
+class FmTracksRequest(BaseModel):
+    """私人FM 取流请求"""
+    page: int = Field(default=1, ge=1, description="雷达页码，续流时递增")
+
+
 class AddSongToPlaylistRequest(BaseModel):
     """收藏歌曲到指定歌单请求"""
     playlistId: int = Field(..., description="歌单目录 ID")
@@ -149,6 +154,7 @@ class FmSongItem(SongItem):
 class FmTracksResponse(BaseModel):
     """私人FM 单批推荐结果"""
     result: list[FmSongItem] = Field(default_factory=list, description="推荐歌曲列表")
+    hasMore: bool = Field(default=False, description="雷达是否还有下一批，false 时从第 1 页重新生成")
 
 
 class AlbumImgResponse(BaseModel):

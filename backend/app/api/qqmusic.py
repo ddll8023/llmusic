@@ -71,9 +71,9 @@ async def search_by_keyword(req: schemas_qqmusic.KeywordSearchRequest):
 
 
 @router.post("/recommend/fm/tracks", response_model=ApiResponse[schemas_qqmusic.FmTracksResponse])
-async def get_fm_tracks():
-    """获取私人FM 推荐歌曲（单次 5 首）"""
-    return success(data=await services_qqmusic.get_fm_tracks())
+async def get_fm_tracks(req: schemas_qqmusic.FmTracksRequest):
+    """获取私人FM 推荐歌曲（雷达模式，按页续流）"""
+    return success(data=await services_qqmusic.get_fm_tracks(page=req.page))
 
 
 @router.post("/recommend/fm/dislike", response_model=ApiResponse)

@@ -1,6 +1,6 @@
 /**
  * 私人FM Store
- * 职责：维护私人FM 会话（歌曲档案、最近去重），按批拉取推荐并追加到播放队列。
+ * 职责：维护私人FM 会话（歌曲档案、最近去重、取流页码），按批拉取雷达推荐并追加到播放队列。
  * 边界：播放状态归 player store，本 store 不直接操作 Toast 或 DOM。
  */
 import { computed, ref } from 'vue'
@@ -22,6 +22,8 @@ export const useFmStore = defineStore('fm', () => {
 	const sessionSongs = ref(new Map<string, FmSong>())
 	/** 最近出现过的歌曲 MID，用于跨批次去重 */
 	const recentMids = ref<string[]>([])
+	/** 当前取流页码，随续流递增；雷达流耗尽时回绕到第 1 页重新生成 */
+	const nextPage = ref(1)
 	const starting = ref(false)
 	const loadingMore = ref(false)
 	const errorMsg = ref('')
@@ -44,6 +46,11 @@ export const useFmStore = defineStore('fm', () => {
 
 	function remember(mids: string[]) {
 		recentMids.value = [...recentMids.value, ...mids].slice(-RECENT_LIMIT)
+	}
+
+	/** 取流成功后推进页码；雷达流耗尽时回绕到第 1 页，服务端不缓存批次，回绕后内容重新生成 */
+	function advanceCursor(hasMore: boolean) {
+		nextPage.value = hasMore ? nextPage.value + 1 : 1
 	}
 
 	/** 过滤最近出现过的歌曲与批次内重复项 */
@@ -72,7 +79,8 @@ export const useFmStore = defineStore('fm', () => {
 		errorMsg.value = ''
 
 		try {
-			const res = await getFmTracks()
+			const res = await getFmTracks(1)
+			advanceCursor(res.data.hasMore)
 			const fresh = takeFresh(res.data.result || [])
 			if (fresh.length === 0) {
 				errorMsg.value = '暂无推荐歌曲，请稍后重试'
@@ -111,7 +119,8 @@ export const useFmStore = defineStore('fm', () => {
 
 		loadingMore.value = true
 		try {
-			const res = await getFmTracks()
+			const res = await getFmTracks(nextPage.value)
+			advanceCursor(res.data.hasMore)
 			const fresh = takeFresh(res.data.result || [])
 			if (fresh.length === 0) return
 

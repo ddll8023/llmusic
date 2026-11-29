@@ -1,5 +1,6 @@
 """QQ音乐业务服务——歌曲搜索、私人FM、歌单收藏、用户歌单、歌曲链接"""
 import asyncio
+import random
 from dataclasses import replace
 from urllib.parse import parse_qs, urlparse
 
@@ -44,6 +45,9 @@ SONG_URL_MAX_BATCH = 50
 SONG_URL_BATCH_CONCURRENCY = 5
 # 上游取链接口对整批请求的拒绝码（平台/身份不符时整批返回）
 SONG_URL_REJECT_CODE = 104009
+# 雷达种子池与采样数：先取最近喜欢的歌曲作池，再随机采样入口种子，保证每次会话取流不同
+FM_RADAR_SEED_POOL_SIZE = 50
+FM_RADAR_SEED_SIZE = 5
 
 
 # ========== 公共入口函数 ==========
@@ -273,30 +277,59 @@ async def get_user_liked_songs(page=1, page_size=20):
     return LikedSongsResponse(result=items, total=result.total)
 
 
-async def get_fm_tracks():
-    """获取私人FM 推荐歌曲
+async def _get_radar_seed(credential):
+    """随机采样喜欢歌曲作雷达入口种子（EntranceSongs）
 
-    SDK 只提供“猜你喜欢”电台接口，单次返回 5 首且无分页参数；
-    连续取流由前端按批追加并对 songMid 去重。
+    官方刷歌入口每次进入种子都不同，这里同样每次会话随机采样，避免固定入口重复；
+    采样失败退化为空种子，不阻塞取流，由上游按账号画像兜底。
+    """
+    client = await get_client()
+
+    try:
+        result = await client.execute(
+            client.user.get_fav_song(euin=credential.encrypt_uin, page=1, num=FM_RADAR_SEED_POOL_SIZE)
+        )
+    except Exception:
+        logger.warning("私人FM 雷达种子采样失败，退化为空种子", exc_info=True)
+        return []
+
+    song_ids = [song.id for song in result.songs if song.id > 0]
+    if len(song_ids) <= FM_RADAR_SEED_SIZE:
+        return song_ids
+    return random.sample(song_ids, FM_RADAR_SEED_SIZE)
+
+
+async def get_fm_tracks(page=1):
+    """获取私人FM 推荐歌曲（雷达模式，按页续流）
+
+    取流走 QQ 音乐“刷歌/雷达”接口（TrackRelationServer.GetRadarSong），
+    与官方刷歌入口一致：EntranceSongs 种子 + Page 递增，响应 has_more 标记流是否耗尽。
+    SDK 未暴露种子参数，执行前直接改写请求 param。
     """
     credential = get_credential()
 
     if not credential.musicid:
         raise ServiceException(ErrorCode.NOT_LOGGED_IN, "请先登录")
 
+    seed = await _get_radar_seed(credential)
     client = await get_client()
 
     try:
-        result = await client.execute(client.recommend.get_guess_recommend())
+        request_data = client.recommend.get_radar_recommend(page=page)
+        request_data.param["EntranceSongs"] = seed
+        result = await client.execute(request_data)
     except ServiceException:
         raise
     except (CredentialExpiredError, CredentialInvalidError, RatelimitedError) as exc:
         raise _convert_credential_error(exc) from exc
     except Exception:
-        logger.error("获取私人FM推荐失败", exc_info=True)
+        logger.error(f"获取私人FM推荐失败: page={page}", exc_info=True)
         raise ServiceException(ErrorCode.AI_SERVICE_ERROR, "服务调用失败，请稍后重试")
 
-    return FmTracksResponse(result=[_build_fm_item(song) for song in result.songs])
+    return FmTracksResponse(
+        result=[_build_fm_item(song) for song in result.songs],
+        hasMore=result.has_more,
+    )
 
 
 async def add_song_to_playlist(playlist_id, tid, song_id, song_type):
